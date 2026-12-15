@@ -1,7 +1,10 @@
 import * as fs from 'node:fs'
+import { createRequire } from 'node:module'
 import * as path from 'node:path'
 import { expect } from '@playwright/test'
-import { loadCsf } from 'storybook/internal/csf-tools'
+
+// Use the pinned Storybook installation owned by core.
+const { loadCsf } = createRequire(new URL('../packages/core/package.json', import.meta.url))('storybook/internal/csf-tools')
 
 /**
  * Playgrounds whose `.storybook/preview` is a CSF factory preview
@@ -44,7 +47,7 @@ export function expectStoryFileFormat(
   storyNames: string[],
 ): void {
   const csf = loadCsf(source, {
-    fileName, makeTitle: title => title || 'Review',
+    fileName, makeTitle: (title?: string) => title || 'Review',
   }).parse()
   expect(Object.keys(csf._storyExports)).toEqual(storyNames)
   if (format === 'factory') {

@@ -1,0 +1,7 @@
+@import './navigation/panel/about-tab.css';
+@import './storybook-process/panel/storybook-tab.css';
+@import './coverage/panel/coverage-tab.css';
+@import './story-generation/panel/create-story-form.css';
+@import './coverage/panel/coverage-list.css';
+@import './highlighter/panel/highlighter-tab.css';
+@import './highlighter/panel/stories.css';

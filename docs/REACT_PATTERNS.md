@@ -67,7 +67,7 @@ remount; component state is preserved; the next commit re-syncs the
 registry/UI.
 
 The framework-agnostic machinery (payload decoding, reset-to-original
-snapshots, registry sync) is shared: `src/runtime-helpers.ts` →
+snapshots, registry sync) is shared: `packages/core/src/instrumentation/runtime-helpers.ts` →
 `createLivePropEditor`. Vue implements the same contract by mutating the
 shallow-reactive `instance.props` (see `docs/SUPPORTED_FRAMEWORKS.md`).
 
@@ -103,8 +103,9 @@ The two most common cases below — **anonymous default exports** and
 diagnostics (`CH_UNSUPPORTED_PATTERN`, via `ctx.diagnostics`) with the source
 `file:line:column`, so contributors see them in context instead of only here.
 Parse failures surface as `CH_TRANSFORM_FAILED`. Detection lives in
-`src/frameworks/react/transform.ts` (reported through `TransformOptions.onIssue`)
-and is wired to the diagnostics host in `create-component-highlighter-plugin.ts`.
+`packages/react/src/transform.ts` (reported through `TransformOptions.onIssue`)
+and is wired to the diagnostics host in
+`packages/core/src/instrumentation/diagnostics.ts`.
 
 | Pattern | Why | Workaround |
 |---|---|---|
@@ -122,11 +123,11 @@ commits, so Server Components are invisible (they never mount a client fiber).
 The remaining concern is purely build-time — the transform should not inject
 the client runtime import into a server-component module.
 
-The **`rsc` plugin option** (default `false`) handles this with a `"use client"`
+The **`rsc` option of `react()`** (default `false`) handles this with a `"use client"`
 gate:
 
 ```ts
-componentHighlighter({ rsc: true }) // e.g. TanStack Start
+storybookDevtools({ framework: react({ rsc: true }) }) // e.g. TanStack Start
 ```
 
 | Mode | Behavior |
@@ -136,19 +137,19 @@ componentHighlighter({ rsc: true }) // e.g. TanStack Start
 
 The directive is read from Babel's `program.directives` (handles either quote
 style; a `"use client"` string elsewhere in the module does not count). The
-gate is covered by `src/frameworks/react/transform.test.ts` ("RSC mode"):
+gate is covered by `packages/react/src/transform.test.ts` ("RSC mode"):
 client modules are tagged, server modules (no directive) are returned
 untouched, and the SPA default (`rsc: false`) still tags everything.
 
-On the Next.js host (`./next` entry, `src/next.ts`), `rsc` defaults to
+On the Next.js host (`@storybook/experimental-devtools-next`, `packages/next/src/framework.ts`), `rsc` defaults to
 `true`, since the App Router ships Server Components by default. Vite-based
 RSC frameworks (e.g. TanStack Start) opt in explicitly with `rsc: true`.
 
 ## How to extend support
 
-The recognizer lives in `src/frameworks/react/transform.ts`
+The recognizer lives in `packages/react/src/transform.ts`
 (`isComponentInit` / `isMemoOrForwardRef` / `considerFunction` /
 `considerClass`). The runtime tag/lookup is `__chRegisterMeta` / `readMeta`
-in `src/frameworks/react/runtime-module.ts`. Any new pattern must keep the
+in `packages/react/src/runtime-module.ts`. Any new pattern must keep the
 "non-intrusive" invariant (tag a binding; never wrap the component) and add a
 demonstrator under `patterns/` plus a detection-spec assertion.

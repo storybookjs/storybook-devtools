@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next'
 import { fileURLToPath } from 'node:url'
-import { withStorybookDevtools } from '@storybook/experimental-devtools/next'
+import { withStorybookDevtools } from '@storybook/experimental-devtools-next'
 
 const r = (filepath: string) => fileURLToPath(new URL(filepath, import.meta.url))
 

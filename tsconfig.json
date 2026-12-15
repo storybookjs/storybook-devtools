@@ -11,6 +11,5 @@
     "declaration": true,
     "emitDeclarationOnly": true,
     "verbatimModuleSyntax": true
-  },
-  "include": ["src"]
+  }
 }

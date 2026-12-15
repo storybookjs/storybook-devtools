@@ -2,11 +2,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineNuxtConfig } from 'nuxt/config'
 
-import componentHighlighter, {
+import storybookDevtoolsNuxt, {
   getNuxtDevToolsHookScript,
   getNuxtViteDevToolsInjectionScript,
   viteDevToolsBridgeModule,
-} from '../../src/frameworks/nuxt/plugin'
+} from '../../packages/nuxt/src/index'
 
 const r = (filepath: string) =>
   fileURLToPath(new URL(filepath, import.meta.url))
@@ -51,7 +51,7 @@ export default defineNuxtConfig({
     plugins: [
       isStorybook
         ? null
-        : componentHighlighter({
+        : storybookDevtoolsNuxt({
             storybookUrl: process.env.STORYBOOK_E2E_URL || 'http://localhost:6006',
             debugMode: false,
           }),
@@ -59,13 +59,13 @@ export default defineNuxtConfig({
     resolve: {
       alias: {
         '@storybook/experimental-devtools/client/listeners': r(
-          '../../src/client/listeners.ts',
+          '../../packages/core/src/client/listeners.ts',
         ),
         '@storybook/experimental-devtools/client/overlay': r(
-          '../../src/client/overlay.ts',
+          '../../packages/core/src/features/highlighter/client/overlay/index.ts',
         ),
         '@storybook/experimental-devtools/client/vite-devtools': r(
-          '../../src/client/vite-devtools.ts',
+          '../../packages/core/src/client/vite-devtools.ts',
         ),
       },
     },
