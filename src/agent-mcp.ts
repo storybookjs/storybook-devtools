@@ -1,8 +1,11 @@
 import type { DevframeNodeContext } from 'devframe'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { createRequire } from 'node:module'
 import { Readable } from 'node:stream'
 import type { CreateStorybookDevframeDeps } from './context'
 import { queryRuntimePages, registerRuntimeTools } from './agent'
+
+const pkg = createRequire(import.meta.url)('../package.json') as { version: string }
 
 export const AGENT_MCP_PATH = '/__storybook-devtools/mcp'
 export interface RuntimeAgentOptions {
@@ -27,7 +30,7 @@ export async function createRuntimeMcp(ctx: DevframeNodeContext, deps: CreateSto
     getIndex: () => deps.storyIndexService.getIndex(),
   })
   return createMcpFetchHandler(agentContext, {
-    serverName: 'storybook-devtools-runtime', serverVersion: '0.0.0', exposeSharedState: false, authorization: options.token ?? false,
+    serverName: 'storybook-devtools-runtime', serverVersion: pkg.version, exposeSharedState: false, authorization: options.token ?? false,
   })
 }
 

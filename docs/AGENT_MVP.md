@@ -5,18 +5,18 @@ Storybook MCP supplies component documentation, story previews and tests. Use bo
 
 ## Use
 
-Runtime MCP is available automatically when the app's development server runs
-with Storybook DevTools. No `agent` option or bearer token is needed. Configure
-your MCP client once with the HTTP endpoint below and a loopback `Origin` header
-(for example `http://127.0.0.1:5173`). The repository's `.codex/config.toml`
-already supplies the React demo connection. This follows
+On Vite, Nuxt and Rsbuild, runtime MCP is available automatically when the app's
+development server runs with Storybook DevTools: no `agent` option or bearer
+token is needed. Next serves it only when a token is configured (see below).
+Configure your MCP client once with the HTTP endpoint below and a loopback
+`Origin` header (for example `http://127.0.0.1:5173`). This follows
 [Devframe's default local-caller trust model](https://devfra.me/adapters/mcp#origin-gate-and-opt-in-identity).
 Storybook itself does not need to be running to use runtime MCP.
 
 | Host | Application runtime MCP |
 | --- | --- |
 | Vite / Nuxt / Rsbuild | `/__storybook-devtools/mcp` on the app server |
-| Next | `/__devframes/storybook-devtools/mcp` (uses the configured hub base) |
+| Next | `/__devframes/storybook-devtools/mcp` (uses the configured hub base; requires `agent.token`) |
 
 The separate endpoint exposes only four read-only tools,
 without the hub's terminals, story-writing actions, or shared-state resources.
@@ -31,8 +31,8 @@ and production routes return 404 without allocating a development sidecar.
 
 Open the app and authorize its DevTools connection before requesting runtime
 data. Connecting MCP alone cannot render the app or populate component data.
-To disable runtime MCP, set `agent: false` on the Vite/Rsbuild plugin, or on
-`createStorybookDevtoolsRoute` for Next. To require a token explicitly:
+To disable runtime MCP, set `agent: false` on the Vite/Rsbuild plugin. To
+require a token:
 
 ```ts
 componentHighlighter({
@@ -40,9 +40,20 @@ componentHighlighter({
 })
 ```
 
-For Next, configure that option on `createStorybookDevtoolsRoute`. Only then must
-the MCP client send the matching `Authorization: Bearer <token>` header. The
-playgrounds intentionally use the default with no token or `agent` configuration.
+The MCP client must then send the matching `Authorization: Bearer <token>` header.
+
+On Next the token is required: a route handler has no socket-peer API, so it
+cannot tell a local caller from one on the network. Without it the endpoint
+returns 404.
+
+```ts
+createStorybookDevtoolsRoute({
+  agent: { token: process.env.STORYBOOK_DEVTOOLS_MCP_TOKEN! },
+})
+```
+
+The Vite, Nuxt and Rsbuild playgrounds use the default with no token or `agent`
+configuration; `playground/next` configures a fixed development token.
 
 ## Agent workflow
 
@@ -138,20 +149,29 @@ at `http://localhost:6006/mcp`. Run
 `STORYBOOK_FEATURE_AI_CLI=1 pnpm exec storybook ai --help` in that directory to
 discover its tools and argument schemas. Runtime MCP stays on the app server.
 
-### Ready-to-use Codex demo
+### Codex demo
 
-This repository's `.codex/config.toml` connects the React demo's runtime MCP on
-6173 and Storybook MCP on 6016, without a bearer token. Start them in
-separate terminals (after `pnpm build`):
+Start the React demo and its Storybook in separate terminals (after `pnpm build`):
 
 ```sh
 STORYBOOK_E2E_URL=http://localhost:6016 pnpm --dir playground/react dev --host 127.0.0.1 --port 6173
 BROWSER=none pnpm --dir playground/react storybook --port 6016
 ```
 
-Open `http://127.0.0.1:6173` and start a new Codex task/reload its MCP connections.
-The project config uses the documented
-[Codex HTTP MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
+Then add both servers to your own Codex configuration, following the
+[Codex HTTP MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli):
+
+```toml
+[mcp_servers.storybook-runtime]
+url = "http://127.0.0.1:6173/__storybook-devtools/mcp"
+http_headers = { "Origin" = "http://127.0.0.1:6173" }
+
+[mcp_servers.storybook]
+url = "http://127.0.0.1:6016/mcp"
+http_headers = { "Origin" = "http://127.0.0.1:6016" }
+```
+
+Open `http://127.0.0.1:6173` and start a new Codex task or reload its MCP connections.
 
 ## Evidence limits
 
@@ -182,132 +202,6 @@ The project config uses the documented
 - This MVP does not create stories, edit props, or expose recordings. Those need
   separate action contracts and verified acknowledgments.
 - Vite/Nuxt/Rsbuild additionally require a loopback socket peer and bound request
-  bodies to 16 KiB. Next's Fetch route has no socket-peer API and relies on the
-  Origin check by default; run that dev server on loopback. Its optional token
-  adds caller authentication. Neither setup is intended
+  bodies to 16 KiB. Next's Fetch route has no socket-peer API, so it serves
+  the endpoint only with a configured token. Neither setup is intended
   as a hosted, multi-user MCP service.
-
-## Validation
-
-### Token-free local default (2026-09-29)
-
-Runtime MCP now mounts with no `agent` configuration and accepts local requests
-without a bearer header. `agent: false` disables it; an explicitly configured
-`agent.token` still requires the matching bearer. The protocol regression test
-failed before this change when creating the endpoint with omitted options, and
-passes afterward in both default and token-protected modes. Both modes retain
-Origin rejection and isolation from hub tools and shared-state resources.
-
-`pnpm build`, `pnpm typecheck`, and `pnpm test --run` passed (503 tests). The full
-browser suite passed 211 tests with all six playgrounds using no `agent` option
-and no MCP Authorization header:
-
-```sh
-PLAYWRIGHT_PORT_OFFSET=2000 STORYBOOK_E2E_URL=http://localhost:6026 pnpm exec playwright test --workers=2 --reporter=line
-```
-
-The serial Storybook integration suite also passed all six hosts:
-
-```sh
-PLAYWRIGHT_PORT_OFFSET=2000 STORYBOOK_E2E_URL=http://localhost:6026 pnpm exec playwright test --config=playwright.storybook.config.ts --reporter=line
-```
-
-A direct `tools/list` request to the React demo on port 6173 also returned HTTP
-200 and all four runtime tools without an Authorization header.
-
-### Devframe 1.1 / current main integration (2026-09-29)
-
-Merged `main` at `a6a421e`, retaining the runtime tools and React tree. The
-runtime now declares `@devframes/agentic@1.1.0`; Storybook MCP playgrounds use
-`11.0.0-alpha.1` alongside the rest of Storybook. Next awaits the asynchronous
-hub startup, and skips all hub/sidecar setup in production. Dedicated browser
-Vitest configs use Storybook 11's preview setup without deleted setup files.
-
-Validated locally with Node `22.21.1` and pnpm `10.33.0` (CI uses Node 24):
-
-| Command | Result |
-| --- | --- |
-| `pnpm install --frozen-lockfile` | Passed |
-| `pnpm build` | Passed |
-| `pnpm test --run` | 502 passed, 40 files |
-| `pnpm typecheck` | Passed |
-| `PLAYWRIGHT_PORT_OFFSET=2000 STORYBOOK_E2E_URL=http://localhost:6026 pnpm exec playwright test --workers=2 --reporter=line` | 211 passed |
-| `PLAYWRIGHT_PORT_OFFSET=2000 STORYBOOK_E2E_URL=http://localhost:6026 pnpm exec playwright test --config=playwright.storybook.config.ts --reporter=line` | 6 passed |
-
-Regression assertions failed before the fixes: the MCP implementation dependency
-was undeclared, and constructing a production Next route still allocated a
-sidecar port. Both pass afterward. Interactive React verification opened the
-coverage inspector on TaskList (`count: 3`); HTTP MCP returned matching props
-and a 26-node React tree containing three TaskCards. The serial suite also
-executed the generated interaction story through MCP on React, Vue and Nuxt.
-
-The React tree extension has five traversal unit tests covering fragments,
-portals, transparent ancestors, text/null output, multiple roots, connection
-changes and bounded output. Protocol tests cover tree responses, unsupported
-runtimes and inspecting rendered wrappers without a DOM anchor. Shared browser
-tests verify real React ancestry, offscreen membership, repeated instances,
-stable IDs and modal mount/unmount on all four React hosts, plus explicit
-unsupported responses on Vue/Nuxt. Portal/fragment edge cases are unit fixtures,
-not additional browser fixtures.
-
-Historical React tree validation (2026-09-17, before the Devframe 1.1 / Storybook 11 migration; the old E2E environment names below no longer apply):
-
-| Command | Result |
-| --- | --- |
-| `pnpm build` | Passed |
-| `pnpm test --run` | 413 passed, 33 files |
-| `pnpm typecheck` | Passed |
-| `E2E_PORT_OFFSET=3000 E2E_STORYBOOK_PORT=6036 pnpm exec playwright test --grep 'Runtime MCP' --workers=1 --reporter=line` | 18 passed |
-| `E2E_PORT_OFFSET=3000 E2E_STORYBOOK_PORT=6036 pnpm exec playwright test --workers=1 --reporter=line` | 191 passed |
-
-New tests failed before implementation (missing traversal module / unknown MCP
-tool) and passed afterward. Interactive verification on the React demo confirmed
-26 → 33 → 26 tree nodes when opening and closing the modal, with retained IDs
-unchanged. The Storybook integration results below belong to the committed MVP;
-the tree extension does not change Storybook indexing, generation or launching.
-
-`src/agent.test.ts` uses the real Devframe MCP protocol adapter with fixture
-snapshots: schemas, annotations, no mutations/resources, page selection, missing
-instances, story matching, provenance and peer timeouts.
-`e2e/common-agent-suite.ts` exercises HTTP MCP through actual browser RPC on all
-six playgrounds, including selection, props, two-page isolation, close handling,
-without agent configuration or bearer headers, plus untrusted-Origin rejection.
-Protocol unit tests separately cover explicitly configured token rejection. The serial Storybook suite checks the separate Storybook
-MCP tool list while launching each configured framework, and executes the
-generated story through MCP `test-run` on React, Vue and Nuxt.
-
-Build before tests. If standard ports are occupied, set `PLAYWRIGHT_PORT_OFFSET=1000`
-for either Playwright command to use 6173–6178. Set `STORYBOOK_E2E_URL=http://localhost:6016` to
-move the serial suite's Storybook server too. Keep the chosen port free.
-
-### Validation observations
-
-Initial MVP commands and results (2026-09-17, commit `33e185a`):
-
-| Command | Result |
-| --- | --- |
-| `pnpm build` | Passed |
-| `pnpm test --run` | 406 passed, 32 files |
-| `pnpm typecheck` | Passed |
-| `E2E_PORT_OFFSET=2000 E2E_STORYBOOK_PORT=6026 pnpm exec playwright test --workers=1 --reporter=line` | 185 passed |
-| `E2E_PORT_OFFSET=2000 E2E_STORYBOOK_PORT=6026 pnpm exec playwright test --config=playwright.storybook.config.ts --reporter=line` | 6 passed |
-
-- Build, type checking and all 406 unit tests passed. Tests were introduced
-  before implementation; the runtime-tool test first failed on the missing
-  module. A real story parse failure also verifies stale-index provenance and
-  recovery.
-- The six-host Storybook integration suite passed, including real disk writes,
-  interaction playback and MCP story tests on the three supported Vite hosts.
-  The new `test-run` assertion first failed with `Failed to start Vitest` before
-  the playground test configs were corrected. Vue also needed its SFC plugin.
-- Manual verification used normal MCP initialization, app component selection,
-  source-to-story resolution, documentation, preview and a passing Button test
-  with accessibility enabled. No visual/UI styling changes were made.
-- Earlier four-worker browser runs failed with server/connection errors; the
-  first Storybook integration run also had two disconnects. The latter paths
-  passed three repetitions each and subsequent complete runs. Their intermittent
-  cause has not been established; parallel execution is not claimed clean.
-- Devframe emits a non-fatal duplicate `open-in-editor` registration warning
-  (`DF0021`) in these playgrounds. The dependency graph includes Devframe 0.9.12
-  and 0.9.5 peer contexts. This MVP does not establish whether those warnings and
-  the intermittent failures are related.

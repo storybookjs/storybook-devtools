@@ -637,7 +637,10 @@ export function withStorybookDevtools(
 // ─── app/__devframes/[[...path]]/route.ts ─────────────────────────────────
 
 export interface CreateStorybookDevtoolsRouteOptions {
-  /** Read-only runtime MCP is enabled by default at <base>storybook-devtools/mcp. Set false to disable. */
+  /**
+   * Serves the read-only runtime MCP at <base>storybook-devtools/mcp when a
+   * token is set. A route handler cannot verify that the caller is local.
+   */
   agent?: RuntimeAgentOptions | false
   /** Gate the hub behind interactive auth. @default true */
   auth?: boolean
@@ -758,8 +761,9 @@ export function createStorybookDevtoolsRoute(
 
   let mcp: Promise<RuntimeMcp> | undefined
   const handler = async (req: Request) => {
-    if (options.agent !== false && new URL(req.url).pathname === `${base}storybook-devtools/mcp`) {
+    if (new URL(req.url).pathname === `${base}storybook-devtools/mcp`) {
       const agentOptions = options.agent
+      if (!agentOptions || agentOptions.token === undefined) return new Response('Not found', { status: 404 })
       mcp ??= hubReady
         .then(hub => hub.ready())
         .then(async instance => createRuntimeMcp(await instance.context, deps, agentOptions))

@@ -180,7 +180,11 @@ survives coverage refreshes. Generate all has a panel-wide in-flight guard.
 The Component Highlighter detail pane uses peer Properties, Stories, and Docs
 tabs (`buildDetailTabs`) with ARIA tab/panel relationships and roving keyboard
 focus. Properties is the default for a new component instance; Stories contains
-creation and live previews. Docs is omitted unless the index has a matching
+live previews. A shared `.hl-create-story` footer keeps the story name and creation
+action visible across all three tabs, outside their scrolling panes. The same
+form is retained across index rebuilds for the same instance to preserve drafts
+and in-flight saves. Creation reads the latest props from the registry.
+Docs is omitted unless the index has a matching
 entry. Selecting Docs lazily creates one iframe
 (`<storybookUrl>/iframe.html?viewMode=docs&id=<docsEntryId>`). Tabs hide/show their
 panes without recreating them. Refreshing props for the same instance preserves
@@ -444,9 +448,10 @@ inspection, rendered React component tree, and mounted story gaps. `src/agent-mc
 adapter from an isolated agent context; its closures query the existing host
 RPC. No hub commands, write RPCs, or shared-state resources are exposed. The
 `agent` plugin option defaults to enabled without a bearer token. Set it to
-`false` to disable, or supply `{ token }` to require authentication. Next accepts
-this option on its route factory. The loopback Origin gate remains enabled;
-Vite/Nuxt/Rsbuild additionally enforce a loopback socket peer. They mount
+`false` to disable, or supply `{ token }` to require authentication. The
+loopback Origin gate remains enabled; Vite/Nuxt/Rsbuild additionally enforce a
+loopback socket peer. Next's route factory cannot check the socket peer, so it
+serves the endpoint only when `agent.token` is set and returns 404 otherwise. They mount
 `/__storybook-devtools/mcp`; Next mounts `<hub-base>storybook-devtools/mcp`.
 
 The runtime MCP adapter is imported lazily through `devframe/adapters/mcp`.

@@ -52,6 +52,18 @@ describe('nextFramework', () => {
       else process.env['NODE_ENV'] = previous
     }
   })
+  it('does not serve runtime MCP without a token', async () => {
+    const allocatePort = vi.spyOn(sidecarPorts, 'resolveDualStackSidecarPort').mockReturnValue(new Promise(() => {}))
+    try {
+      for (const options of [{}, { agent: false as const }, { agent: {} }]) {
+        const route = createStorybookDevtoolsRoute(options)
+        const response = await route.POST(new Request('http://localhost/__devframes/storybook-devtools/mcp', {
+          method: 'POST', headers: { Origin: 'http://localhost' },
+        }))
+        expect(response.status).toBe(404)
+      }
+    } finally { allocatePort.mockRestore() }
+  })
   it('uses @storybook/nextjs for story generation', () => {
     expect(nextFramework.storybookFramework).toBe('@storybook/nextjs')
     expect(nextFramework.name).toBe('react')

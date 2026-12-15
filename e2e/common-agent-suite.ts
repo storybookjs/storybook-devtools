@@ -1,9 +1,17 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { clickComponentHighlight, enableHighlighting, disableHighlighting, exerciseTaskFormInteractions } from './highlighter-helpers'
 
+const NEXT_MCP_PATH = '/__devframes/storybook-devtools/mcp'
+// Matches the token configured in playground/next's hub route.
+const NEXT_MCP_TOKEN = process.env.STORYBOOK_DEVTOOLS_MCP_TOKEN || 'playground-next'
+
+function authHeaders(url: string): Record<string, string> {
+  return new URL(url).pathname === NEXT_MCP_PATH ? { Authorization: `Bearer ${NEXT_MCP_TOKEN}` } : {}
+}
+
 export async function callMcp(request: APIRequestContext, url: string, method: string, params: object = {}) {
   const response = await request.post(url, {
-    headers: { Origin: new URL(url).origin, Accept: 'application/json, text/event-stream' },
+    headers: { Origin: new URL(url).origin, Accept: 'application/json, text/event-stream', ...authHeaders(url) },
     data: { jsonrpc: '2.0', id: 1, method, params },
   })
   expect(response.status(), await response.text()).toBe(200)
@@ -16,7 +24,7 @@ export async function callMcp(request: APIRequestContext, url: string, method: s
 export function registerAgentSuite() {
   test.describe('Runtime MCP', () => {
     test('inspects a real selected instance and joins story coverage without exposing mutations', async ({ page, request, baseURL }, testInfo) => {
-      const endpoint = `${baseURL}${testInfo.project.name.startsWith('next') ? '/__devframes/storybook-devtools/mcp' : '/__storybook-devtools/mcp'}`
+      const endpoint = `${baseURL}${testInfo.project.name.startsWith('next') ? NEXT_MCP_PATH : '/__storybook-devtools/mcp'}`
       await page.goto('/')
       const route = `/mcp-inspect-${testInfo.testId}`
       let id = ''
@@ -70,12 +78,16 @@ export function registerAgentSuite() {
         const updated = await call('inspect-component', { pageId: target.pageId, instanceId: id })
         return updated.instance.serializedProps.count
       }).toBe(inspected.instance.serializedProps.count + 1)
-      const denied = await request.post(endpoint, { headers: { Origin: 'https://untrusted.example' }, data: { jsonrpc: '2.0', id: 1, method: 'tools/list' } })
+      const denied = await request.post(endpoint, { headers: { Origin: 'https://untrusted.example', ...authHeaders(endpoint) }, data: { jsonrpc: '2.0', id: 1, method: 'tools/list' } })
       expect(denied.status()).toBe(403)
+      if (testInfo.project.name.startsWith('next')) {
+        const anonymous = await request.post(endpoint, { headers: { Origin: new URL(endpoint).origin }, data: { jsonrpc: '2.0', id: 1, method: 'tools/list' } })
+        expect(anonymous.status()).toBe(401)
+      }
     })
 
     test('returns the rendered React component tree with fresh modal membership', async ({ page, request, baseURL }, testInfo) => {
-      const endpoint = `${baseURL}${testInfo.project.name.startsWith('next') ? '/__devframes/storybook-devtools/mcp' : '/__storybook-devtools/mcp'}`
+      const endpoint = `${baseURL}${testInfo.project.name.startsWith('next') ? NEXT_MCP_PATH : '/__storybook-devtools/mcp'}`
       await page.goto('/')
       const route = `/mcp-tree-${testInfo.testId}`
       await expect.poll(async () => page.evaluate(route => {
@@ -130,7 +142,7 @@ export function registerAgentSuite() {
     })
 
     test('isolates two browser pages and rejects an instance after its page closes', async ({ page, context, request, baseURL }, testInfo) => {
-      const endpoint = `${baseURL}${testInfo.project.name.startsWith('next') ? '/__devframes/storybook-devtools/mcp' : '/__storybook-devtools/mcp'}`
+      const endpoint = `${baseURL}${testInfo.project.name.startsWith('next') ? NEXT_MCP_PATH : '/__storybook-devtools/mcp'}`
       const second = await context.newPage()
       await Promise.all([page.goto('/'), second.goto('/')])
       const routes = [`/mcp-first-${testInfo.testId}`, `/mcp-second-${testInfo.testId}`]
