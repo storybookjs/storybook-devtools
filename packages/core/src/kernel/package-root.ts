@@ -1,5 +1,5 @@
 import * as fs from 'fs'
-import * as path from 'path'
+import * as path from 'pathe'
 import { fileURLToPath } from 'url'
 
 /** Nearest directory at or above `fileUrl` that holds a `package.json`. */

@@ -48,6 +48,7 @@
   },
   "dependencies": {
     "@storybook/experimental-devtools": "workspace:*",
-    "@vue/compiler-sfc": "^3.5.28"
+    "@vue/compiler-sfc": "^3.5.28",
+    "pathe": "^2.0.3"
   }
 }

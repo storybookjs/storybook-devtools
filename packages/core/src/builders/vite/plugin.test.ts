@@ -1,4 +1,4 @@
-import * as path from 'path'
+import * as path from 'pathe'
 import type { ResolvedConfig, Plugin, UserConfig } from 'vite'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { fixtureFramework } from '../../../tests/fixtures/framework'

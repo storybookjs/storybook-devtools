@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { isBuiltin } from 'node:module'
-import { join } from 'node:path'
+import { join } from 'pathe'
 import { expect, it } from 'vitest'
 import { babelParse } from 'storybook/internal/babel'
 

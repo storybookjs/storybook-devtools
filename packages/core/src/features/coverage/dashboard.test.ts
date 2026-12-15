@@ -1,4 +1,4 @@
-import * as path from 'path'
+import * as path from 'pathe'
 import { describe, expect, it } from 'vitest'
 import { computeCoverage } from './dashboard'
 import type { StoryIndexEntryLike } from '../../shared/story-matching'
@@ -28,6 +28,27 @@ describe('computeCoverage', () => {
     expect(coverage.entries[0]?.storyPath).toBe(
       path.join(projectRoot, 'stories/nested/dir/wherever.stories.tsx'),
     )
+  })
+
+  it('matches Windows component paths against slash-separated story index entries', () => {
+    const coverage = computeCoverage(
+      new Map([['Card', 'C:\\repo\\src\\Card.tsx']]),
+      'C:\\repo',
+      {
+        'custom--default': {
+          id: 'custom--default',
+          type: 'story',
+          importPath: './stories/Custom.stories.tsx',
+          componentPath: './src/Card.tsx',
+        },
+      },
+    )
+
+    expect(coverage.entries[0]).toMatchObject({
+      relativeFilePath: 'src/Card.tsx',
+      hasStory: true,
+      storyPath: 'C:/repo/stories/Custom.stories.tsx',
+    })
   })
 
   it('marks a component uncovered when the index has no matching entry', () => {

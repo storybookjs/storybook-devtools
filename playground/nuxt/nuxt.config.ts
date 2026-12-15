@@ -1,4 +1,4 @@
-import path from 'node:path'
+import path from 'pathe'
 import { fileURLToPath } from 'node:url'
 import { defineNuxtConfig } from 'nuxt/config'
 

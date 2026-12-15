@@ -18,7 +18,7 @@
  * module top level — see `features/story-index/storybook-project.ts`.
  */
 import * as fs from 'fs'
-import * as path from 'path'
+import * as path from 'pathe'
 import { resolveProjectRootSync } from '../story-index/storybook-project'
 
 export type StoryFormat =
@@ -86,8 +86,6 @@ function toPreviewImport(
   const relative = path
     .relative(path.dirname(storyFilePath), previewPath)
     .replace(/\.(ts|js|mts|cts|tsx|jsx)$/, '')
-    .split(path.sep)
-    .join('/')
   // `.storybook/preview` also starts with a dot but is a bare specifier.
   return relative.startsWith('./') || relative.startsWith('../')
     ? relative

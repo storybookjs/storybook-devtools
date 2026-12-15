@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
-import * as path from 'node:path'
+import * as path from 'pathe'
 import type { DevframeNodeContext } from 'devframe'
 // Exercises core's story RPCs with this package's generator.
 import { createStory } from '../../core/src/features/story-generation/rpc/create-story'

@@ -1,4 +1,4 @@
-import * as path from 'path'
+import * as path from 'pathe'
 import type { UserConfig } from 'vite'
 import type { FrameworkConfig } from '../../kernel/framework'
 import { resolveFrameworkBundlerConfig } from '../shared/framework-bundler'

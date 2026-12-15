@@ -1,5 +1,5 @@
 import type { SerializedProps } from '../../../kernel/framework'
-import * as path from 'path'
+import * as path from 'pathe'
 
 
 /**

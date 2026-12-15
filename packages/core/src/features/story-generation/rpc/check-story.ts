@@ -1,4 +1,4 @@
-import * as path from 'path'
+import * as path from 'pathe'
 import { defineRpcFunction } from 'devframe'
 import { getStorybookDevframeContext } from '../../../kernel/context'
 import { findStoryCandidates } from '../../../shared/story-matching'

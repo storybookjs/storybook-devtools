@@ -8,7 +8,7 @@
  * so it can be replaced or extended without affecting other modules.
  */
 
-import * as path from 'path'
+import * as path from 'pathe'
 import type { JsonRenderSpec } from '@vitejs/devtools-kit'
 import { findStoryCandidates, type StoryIndexEntryLike } from '../../shared/story-matching'
 import type { StoryIndexService } from '../story-index/service'

@@ -17,7 +17,7 @@
  * first `getIndex()` call, never at module top level — same discipline as
  * `storybook-project.ts`.
  */
-import * as path from 'path'
+import * as path from 'pathe'
 import { readFile, readdir, realpath, stat } from 'fs/promises'
 import type { IndexerOptions } from 'storybook/internal/types'
 import type { StoryIndexGenerator } from 'storybook/internal/core-server'
@@ -202,9 +202,8 @@ export function createStoryIndexService(
   function toImportPath(filePath: string): string {
     const rel = path.isAbsolute(filePath)
       ? path.relative(cwd, filePath)
-      : filePath
-    const posixRel = rel.split(path.sep).join('/')
-    return posixRel.startsWith('.') ? posixRel : `./${posixRel}`
+      : filePath.replaceAll('\\', '/')
+    return rel.startsWith('.') ? rel : `./${rel}`
   }
 
   /**

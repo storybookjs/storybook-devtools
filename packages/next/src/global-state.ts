@@ -3,7 +3,7 @@
  * routes run inside compiled route handlers: two module instances that share
  * state through this `globalThis` singleton, as `@devframes/next` does.
  */
-import * as path from 'path'
+import * as path from 'pathe'
 import {
   createHostState,
   createStoryIndexService,

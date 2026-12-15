@@ -17,6 +17,9 @@ See `docs/SUPPORTED_FRAMEWORKS.md` for the current framework list.
 A pnpm workspace. Each framework is its own package; core holds everything
 framework-neutral.
 
+Use `pathe` for filesystem path operations so paths used in story imports and
+index matching use forward slashes across platforms.
+
 | Package | Contents |
 | --- | --- |
 | `packages/core` (`@storybook/experimental-devtools`) | Kernel, instrumentation, builders, features, panel, in-page client |

@@ -55,6 +55,7 @@
     "@devframes/plugin-messages": "1.1.0",
     "@devframes/plugin-terminals": "1.1.0",
     "@storybook/experimental-devtools": "workspace:*",
-    "@storybook/experimental-devtools-react": "workspace:*"
+    "@storybook/experimental-devtools-react": "workspace:*",
+    "pathe": "^2.0.3"
   }
 }

@@ -9,7 +9,7 @@
  * `builders/vite/plugin.ts`, the Vite adapter).
  */
 import * as fs from 'fs'
-import * as path from 'path'
+import * as path from 'pathe'
 import { createFilter } from 'unplugin-utils'
 import { createUnplugin } from 'unplugin'
 import type { UnpluginOptions } from 'unplugin'

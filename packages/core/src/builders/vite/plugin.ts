@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite'
 import * as fs from 'fs'
-import * as path from 'path'
+import * as path from 'pathe'
 import { createDevframeMountPlugin } from './devframe-mount'
 import { applyViteConfig } from './config'
 import {

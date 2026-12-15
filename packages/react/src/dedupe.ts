@@ -9,7 +9,7 @@
  * Deduping forces a single React instance and fixes it.
  */
 import { createRequire } from 'module'
-import * as path from 'path'
+import * as path from 'pathe'
 import { fileURLToPath } from 'url'
 
 export interface ResolveReactDedupeOptions {

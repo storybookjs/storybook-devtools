@@ -1,6 +1,6 @@
 /// <reference types="vitest/config" />
 
-import path from 'node:path'
+import path from 'pathe'
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'

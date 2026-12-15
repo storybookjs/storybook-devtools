@@ -1,6 +1,6 @@
 import * as fs from 'node:fs'
 import { createRequire } from 'node:module'
-import * as path from 'node:path'
+import * as path from 'pathe'
 import { expect } from '@playwright/test'
 
 // Use the pinned Storybook installation owned by core.

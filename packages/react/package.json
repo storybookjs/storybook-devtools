@@ -52,6 +52,7 @@
   },
   "dependencies": {
     "@storybook/experimental-devtools": "workspace:*",
+    "pathe": "^2.0.3",
     "react-element-to-jsx-string": "^15.0.0",
     "react-is": "18.1.0"
   }

@@ -25,6 +25,7 @@
     "@vitejs/plugin-vue": "^6.0.4",
     "@vitest/browser-playwright": "^4.1.11",
     "@vitest/coverage-v8": "^4.1.11",
+    "pathe": "^2.0.3",
     "playwright": "^1.57.0",
     "storybook": "11.0.0-alpha.1",
     "typescript": "^5.9.3",

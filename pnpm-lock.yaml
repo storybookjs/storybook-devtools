@@ -30,6 +30,9 @@ importers:
       '@tsconfig/strictest':
         specifier: ^2.0.8
         version: 2.0.8
+      pathe:
+        specifier: ^2.0.3
+        version: 2.0.3
       pkg-pr-new:
         specifier: ^0.0.75
         version: 0.0.75
@@ -78,6 +81,9 @@ importers:
       nanoevents:
         specifier: ^9.0.0
         version: 9.1.0
+      pathe:
+        specifier: ^2.0.3
+        version: 2.0.3
       unplugin:
         specifier: ^3.3.0
         version: 3.3.0(@rspack/core@2.1.10(@swc/helpers@0.5.23))(esbuild@0.28.1)(rolldown@1.0.0-beta.57(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3))(rollup@4.62.2)(vite@8.3.1)(webpack@5.110.2(esbuild@0.28.1))
@@ -151,6 +157,9 @@ importers:
       next:
         specifier: '>=15.0.0'
         version: 15.5.24(@babel/core@7.29.7)(@playwright/test@1.61.1)(@types/node@25.9.4)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      pathe:
+        specifier: ^2.0.3
+        version: 2.0.3
     devDependencies:
       '@types/node':
         specifier: ^25.0.3
@@ -204,6 +213,9 @@ importers:
       '@storybook/experimental-devtools':
         specifier: workspace:*
         version: link:../core
+      pathe:
+        specifier: ^2.0.3
+        version: 2.0.3
       react:
         specifier: '>=18.0.0'
         version: 19.2.7
@@ -259,6 +271,9 @@ importers:
       '@vue/compiler-sfc':
         specifier: ^3.5.28
         version: 3.5.43
+      pathe:
+        specifier: ^2.0.3
+        version: 2.0.3
     devDependencies:
       '@types/node':
         specifier: ^25.0.3
@@ -375,6 +390,9 @@ importers:
       nuxt:
         specifier: 4.5.2
         version: 4.5.2(e0a0d0d2a6c76b76554fdafb26a80604)
+      pathe:
+        specifier: ^2.0.3
+        version: 2.0.3
       playwright:
         specifier: ^1.57.0
         version: 1.61.1
@@ -456,6 +474,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.11
         version: 4.1.11(@vitest/browser@4.1.11)(vitest@4.1.11)
+      pathe:
+        specifier: ^2.0.3
+        version: 2.0.3
       playwright:
         specifier: ^1.57.0
         version: 1.61.1
@@ -606,6 +627,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.11
         version: 4.1.11(@vitest/browser@4.1.11)(vitest@4.1.11)
+      pathe:
+        specifier: ^2.0.3
+        version: 2.0.3
       playwright:
         specifier: ^1.57.0
         version: 1.61.1

@@ -14,7 +14,7 @@
  */
 
 // @ts-nocheck
-import * as path from 'path'
+import * as path from 'pathe'
 import type { types as T } from 'storybook/internal/babel'
 import {
   loadStorybookInternal,

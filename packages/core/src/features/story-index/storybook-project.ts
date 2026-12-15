@@ -9,7 +9,7 @@
  * module top level of a host plugin entry.
  */
 import { createRequire } from 'module'
-import * as path from 'path'
+import * as path from 'pathe'
 import type { StoriesEntry } from 'storybook/internal/types'
 
 export interface StorybookProjectInfo {
@@ -159,7 +159,7 @@ export function resolveProjectRootSync(): string | undefined {
     const { getProjectRoot } = require('storybook/internal/common') as {
       getProjectRoot: () => string
     }
-    root = getProjectRoot()
+    root = path.normalize(getProjectRoot())
   } catch {
     root = undefined
   }

@@ -2,7 +2,7 @@
  * Vue-specific story generation
  */
 
-import * as path from 'path'
+import * as path from 'pathe'
 import {
   type StoryGenerationData,
   type GeneratedStory,

@@ -17,7 +17,7 @@
  */
 import * as fs from 'fs'
 import { createRequire } from 'module'
-import * as path from 'path'
+import * as path from 'pathe'
 import { findPackageRoot } from '../kernel/package-root'
 
 const require = createRequire(import.meta.url)

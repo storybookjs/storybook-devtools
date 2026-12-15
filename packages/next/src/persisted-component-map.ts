@@ -1,5 +1,5 @@
 import * as fs from 'fs'
-import * as path from 'path'
+import * as path from 'pathe'
 
 /**
  * `transformedComponents` is written by the webpack transform in the compiler

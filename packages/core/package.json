@@ -97,6 +97,7 @@
     "dom-accessibility-api": "^0.6.3",
     "hookable": "^6.1.1",
     "nanoevents": "^9.0.0",
+    "pathe": "^2.0.3",
     "unplugin": "^3.3.0",
     "unplugin-utils": "^0.3.2",
     "webpack-virtual-modules": "^0.6.2",

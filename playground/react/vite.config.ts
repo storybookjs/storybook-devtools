@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 /// <reference types="vite/client" />
 
-import path from 'node:path'
+import path from 'pathe'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'

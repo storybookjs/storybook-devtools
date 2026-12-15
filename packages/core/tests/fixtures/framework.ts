@@ -1,4 +1,4 @@
-import * as path from 'path'
+import * as path from 'pathe'
 import { fileURLToPath } from 'url'
 import { defineFramework } from '../../src/kernel/framework'
 
