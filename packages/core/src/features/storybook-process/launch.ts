@@ -72,8 +72,8 @@ export async function resolveStorybookDevCommand({
  * explicit value can displace the inherited one.
  *
  * `BROWSER=none` stops `storybook dev` from opening a tab. Storybook's
- * browser launcher honours it in every major (10.x and 11 open by default,
- * later 11 builds only with `--open`), whereas the `--no-open` flag is
+ * browser launcher honours it in every version (early 11 builds open by
+ * default, later ones only with `--open`), whereas the `--no-open` flag is
  * rejected as an unknown option by builds that made opening opt-in. Neither
  * flag is passed, and `--ci` is avoided because it also disables the
  * interactive prompts the PTY session relies on.

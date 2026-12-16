@@ -265,7 +265,7 @@ Run the broader test set too when the change touches more than one area.
 ### Storybook version
 
 Run validation against the Storybook 11 version pinned in the workspace
-(currently `11.0.0-alpha.1`), using `pnpm install --frozen-lockfile`.
+(currently `11.0.6`), using `pnpm install --frozen-lockfile`.
 CI runs this same version without a version matrix or dependency re-pinning.
 
 React, Vue and Nuxt have dedicated `vitest.config.ts` files with a top-level

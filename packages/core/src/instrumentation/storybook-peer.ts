@@ -6,14 +6,14 @@
  * any module body runs, so a missing or too-old `storybook` would surface as
  * a bare module-resolution error naming an internal subpath instead of the
  * peer requirement. Loading is synchronous (`createRequire`) because the
- * bundler transform hooks that need Babel have no async entry point; Node's
+ * bundler transform hooks that parse with csf-tools have no async entry point; Node's
  * `require()` loads Storybook's ESM `dist` builds directly.
  *
  * Node-only: `createRequire` has no browser equivalent, so modules shared
  * with the panel and overlay bundles (`shared/story-matching.ts`) keep a
  * static import of the browser-safe `storybook/internal/csf/csf-utils`
- * chunk instead; that subpath exists in every supported Storybook major, so
- * the version floor is enforced here for the Node-side internals.
+ * chunk instead; the version floor is enforced here for the Node-side
+ * internals.
  */
 import * as fs from 'fs'
 import { createRequire } from 'module'
@@ -27,9 +27,12 @@ interface OwnPackageJson {
   peerDependencies?: Record<string, string>
 }
 
-/** Parses the `>=x.y.z` floor of this package's `storybook` peer range. */
+/**
+ * Parses the floor of this package's `storybook` peer range, a `^x.y.z` or
+ * `>=x.y.z` clause, prerelease included.
+ */
 export function parseVersionFloor(range: string | undefined): string | undefined {
-  const match = range?.match(/>=\s*(\d+\.\d+\.\d+)/)
+  const match = range?.match(/(?:>=|\^)\s*(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/)
   return match?.[1]
 }
 

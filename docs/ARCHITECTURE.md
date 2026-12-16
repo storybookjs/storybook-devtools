@@ -138,12 +138,15 @@ messages, and docks.
 `packages/*/src/<fw>/transform.ts` runs at build time. Neither transform
 wraps components.
 
-- **React**: a Babel AST transform (Babel re-exported from
-  `storybook/internal/babel`, not a direct dependency) that appends one
-  idempotent call,
-  `__chRegisterMeta(Component, { componentName, filePath,
-  relativeFilePath, sourceId, isDefaultExport })`. The fiber tree is
-  untouched.
+- **React**: parses the module with Storybook's parser (not a direct
+  dependency) and appends the runtime import plus one idempotent call per
+  exported component, `__chRegisterMeta(Component, { componentName,
+  filePath, relativeFilePath, sourceId, isDefaultExport })`, after the
+  module body. The module's own text and line numbers are untouched, and
+  so is the fiber tree. `module-facts.ts` parses with `parseModule` from
+  `storybook/internal/csf-tools` (OXC, ESTree nodes) and reads the facts
+  the transform works on: the `"use client"` directive, whether there is
+  JSX, and the exported component bindings.
 - **Vue**: prepends a runtime import and `registerComponentSource(filePath)`
   call to the `<script setup>`/`<script>` block. Everything else is preserved
   byte-for-byte. The runtime accepts only these source paths, respecting the
@@ -308,17 +311,31 @@ stays hand-rolled in `packages/core/src/features/story-generation/story-generato
 no equivalent, since its own `save-story` flow re-serialises args that were
 already typed rather than arbitrary runtime values. **File mutation** —
 appending the rendered export to a file that already exists — runs through
-`packages/core/src/features/story-generation/csf-writer.ts` on the CSF AST:
-`loadCsf().parse()`, dedupe the export name against `_storyExports` plus
-every other top-level binding, merge the needed imports onto the AST
-(extending a matching `ImportDeclaration` where there is one), push the
-story's statements (parsed with `babelParse` from
-`storybook/internal/babel`) onto `program.body`, and `printCsf()`.
-Import merging matches exported symbols, reuses aliases, promotes type-only
-bindings when a value is needed, and allocates free names for collisions.
-Only references in the appended snippet are rewritten.
-Recast reuses each untouched node's original source, so comments, quote
-style and formatting elsewhere in the file survive byte-identically.
+`packages/core/src/features/story-generation/csf-writer.ts`.
+`loadCsf().parse()` validates the file. The
+export name is deduped against every top-level name the file declares or
+exports, its stories included. Import merging matches exported symbols,
+reuses aliases, promotes type-only bindings when a value is needed, and
+allocates free names for collisions. Only references in the appended
+snippet are rewritten, skipping names a local shadows.
+
+Those rules are written in `csf-writer.ts`. The reads and edits of the
+file's syntax sit next to it in `story-file-editor.ts` (`openStoryFile`),
+which makes text edits through the `CsfFile`'s own `editor`, so code the
+writer does not touch stays as written. `CsfFile.setImport` adds a value
+import, into an existing import of the module when one can take it;
+`setImportSpecifiers` and `insertAfterImports` add a type-only one, and
+`removeStatement` drops an emptied one. Top-level names come from the
+editor's scope analysis (`scopes.program.bindings` and
+`scopes.tsDeclarationNames`), plus the names of `export { … }`
+specifiers. Every commit parses and indexes the file again, so an edit
+that leaves invalid CSF throws and the writer falls back to the text
+splice. Promoting a type-only import waits for the value import that
+replaces it, and both go in one commit: a file that re-exports the type
+(`export type { fn }`) is not valid CSF with neither import. The snippet is
+parsed in its own `SourceEditor`, whose scope analysis finds the
+references to rename. The story goes after everything else in the file,
+a blank line apart.
 
 Generators are `async` because `storybook/internal/csf-tools` is imported
 lazily — same `webpackIgnore` reasoning as `packages/core/src/features/story-index/service.ts`.
@@ -348,25 +365,30 @@ extension (always `./`- or `../`-prefixed, unlike Storybook's own, which
 yields a bare `.storybook/preview` for a story next to the config dir). It
 must end in `/preview`, which `CsfFile` requires to accept
 `preview.meta(...)`. An *append* ignores the project's preview and follows
-the file (`detectExportStyle` in `csf-writer.ts`): `CsfFile._metaIsFactory`
-/ `_metaVariableName` give `<metaVar>.story({…})`; a CSF3 file reuses its
+the file (`exportStyle` of the `StoryFileEditor`): a factory file gets
+`<metaVar>.story({…})`. csf-tools have no public name for the meta
+variable, so the editor reads it from the variable the `.meta()` call
+around the meta's object initializes, else from the first
+`metaVar.story()` story. It checks that the appended export was indexed
+as a story and falls back to the text splice otherwise. A CSF3 file reuses its
 first story's `: Type` annotation or `satisfies` clause, else the `Story`
 alias if the file declares one, else no annotation. Mixing formats makes
 `CsfFile` throw `MixedFactoryError`, so the text fallback also detects a
 factory file (`const x = preview.meta(`) and never emits CSF3 into it.
 
 **Line endings.** The writer detects the existing file's line ending (CRLF
-when most breaks are CRLF, else LF), passes it to `printCsf` as
-`lineTerminator` and normalises the result. `printCsf` defaults to `os.EOL`
-on Storybook 10 and always LF on 11, so relying on either default would
-change endings on one of them.
+when most breaks are CRLF, else LF) and normalises the result to it.
+csf-tools' `SourceEditor` does not keep it on its own: it ends every line
+like the file's first one, which differs for a file with mixed endings.
 
 **Fallback rule.** `writeStoryIntoCsf` returns `{ code, exportName,
 fallbackReason? }`. When `loadCsf` throws — a story file with
 no default export, or one that does not parse — the writer falls back to a
 regex splice rather than failing story creation, and reports why via
 `fallbackReason`, which the generator passes back on `GeneratedStory` and
-`create-story.ts` logs through `logDebug`.
+`create-story.ts` logs through `logDebug`. The splice refuses, and nothing
+is written, when the story needs a value import of a name the file imports
+as a type only: adding it would declare the name twice.
 
 Before writing, `create-story.ts` runs the content through
 `formatStoryFile`, a wrapper over `formatFileContent` from
@@ -434,8 +456,7 @@ file is a story file" lives in `packages/core/src/shared/story-files.ts` and is 
 `packages/core/src/instrumentation/unplugin.ts`'s instrumentation `exclude` globs and `watchChange`
 filter.
 
-Index entries with `subtype: 'test'` (component tests, present in Storybook
-10.6 and 11) are not stories: Storybook nests them under their `parent`
+Index entries with `subtype: 'test'` (component tests) are not stories: Storybook nests them under their `parent`
 story in the sidebar and leaves them out of component entry selection, so
 `findStoryCandidates` skips them. That keeps them out of `hasStory`, story
 counts, story cards and "visit story"; entries without a `subtype` (older
@@ -487,16 +508,12 @@ module. `packages/core/src/features/story-index/service.ts`, `packages/core/src/
 `packages/core/src/features/storybook-process/launch.ts` and `packages/core/src/features/story-generation/csf-writer.ts` mark every such
 import with a `/* webpackIgnore: true */` magic comment — inert on
 Vite/Rollup, which don't recognize it — so webpack leaves them as real
-runtime `import()`s instead of bundling them. `csf-writer.ts` loads
-`storybook/internal/babel` the same way, and for a second reason: the AST it
-assembles is printed by csf-tools' recast, which only reprints nodes it
-recognises as unchanged, so a Babel copy bundled by webpack mixed with the
-natively loaded csf-tools makes every append fall back to the text splice.
+runtime `import()`s instead of bundling them.
 
 **Peer dependency loading.** `storybook` is a required peer. Node-side
 code reaches `storybook/internal/*` through `packages/core/src/instrumentation/storybook-peer.ts`
 (`loadStorybookInternal`, a memoised `createRequire` load behind a version
-check against the `peerDependencies` floor, `>=10.6.0 || ^11.0.0-0`; the
+check against the `peerDependencies` floor, `^11.0.0`; the
 check compares prereleases per semver) or through a lazy `import()`,
 never through a static import in a host entry: ES module linking resolves
 every static import before any body runs, so a missing or too-old
@@ -634,9 +651,9 @@ is false (a custom hub without the dock). The launch command is built by
 `storybook-launch.ts`, which detects the project's package manager via
 `storybook/internal/common`'s `JsPackageManagerFactory` and falls back to
 `npx` when detection fails; the command is `storybook dev -p <port>` with no
-browser flag. Storybook 10.6 and 11.0.0-alpha.1 open a browser by default
-and later 11 builds only with `--open`, while `--no-open` is an unknown
-option on the latter, so the child's env sets `BROWSER=none` instead — the
+browser flag. Whether a browser opens by default, and whether `--no-open`
+is a known option, changed across Storybook 11 builds, so the child's env
+sets `BROWSER=none` instead — the
 launcher honours it in every version (`openBrowser` returns without opening) — and
 `--ci` is avoided because it also disables the prompts below. The child
 inherits the host dev server's env
@@ -685,7 +702,7 @@ their hub, so this plugin's installation is the only one there.
 | `packages/core/src/builders/shared/` | Client-bundle serving, sidecar port, framework bundler config |
 | `packages/core/src/features/highlighter/` | Registry, selection, live props; overlay and context menu (`client/`); inspector tab (`panel/`) |
 | `packages/core/src/features/coverage/` | Coverage computation, coverage commands, coverage tab |
-| `packages/core/src/features/story-generation/` | Story RPCs, CSF writer and format, story-file helpers (`story-file/`), interaction recording and codegen |
+| `packages/core/src/features/story-generation/` | Story RPCs, CSF writer (`csf-writer.ts`, with its csf-tools reads and edits in `story-file-editor.ts`) and format, story-file helpers (`story-file/`), interaction recording and codegen |
 | `packages/core/src/features/story-index/` | Story index service and Storybook project resolution |
 | `packages/core/src/features/storybook-process/` | Storybook launch, process lifecycle, Storybook tab |
 | `packages/core/src/features/notifications/` | Notification abstraction (DevTools Logs API + console fallback) |
@@ -696,7 +713,7 @@ their hub, so this plugin's installation is the only one there.
 | `packages/core/src/client/listeners.ts` | In-page entry: event wiring, highlight mode state, keyboard shortcuts |
 | `packages/core/src/client/vite-devtools.ts` | DevTools dock action script |
 | `packages/core/src/shared/` | Registry types, story matching, instance selection, story-file patterns |
-| `packages/react/src/` | React transform, runtime module, component tree capture, devtools hook, story generator, dedupe check |
+| `packages/react/src/` | React transform (module parsing in `module-facts.ts`), runtime module, component tree capture, devtools hook, story generator, dedupe check |
 | `packages/vue/src/` | Vue transform, runtime module, devtools hook, prop serialization, story generator |
 | `packages/nuxt/src/index.ts` | Nuxt Vite plugin, SSR head-script helpers, dev-server bridge module |
 | `packages/next/src/` | `config.ts` (webpack composition), `route.ts` (hub and token-gated runtime MCP) and `client-bundle-route.ts`, cross-module `global-state.ts` |
@@ -813,8 +830,9 @@ function, the server broadcasts, a client-registered handler acts on the DOM.
    transform tags only modules with a leading `"use client"` directive,
    leaving server-component modules untouched so the client runtime never
    enters the server graph. Owned by
-   `packages/react/src/transform.ts` (`hasUseClientDirective`), covered by
-   the "RSC mode" unit tests.
+   `packages/react/src/transform.ts` (the gate) and
+   `hasUseClientDirective` in `module-facts.ts`, covered by the "RSC mode"
+   unit tests.
 
 9. **Hook script loads before module scripts.** The inline DevTools hook
    must be injected into `<head>` before any module script, so it exists

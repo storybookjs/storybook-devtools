@@ -35,10 +35,9 @@ The shared browser suite exercises first-click highlighter activation and
 repeated close/reopen through the actual dock on all six playgrounds. A separate
 serial suite launches Storybook and verifies generated stories and previews on
 five hosts; React 18 intentionally tests the missing-config failure path.
-The playgrounds pin Storybook `11.0.0-alpha.1`; local validation and CI run
+The workspace pins Storybook `11.0.6`; local validation and CI run
 the unit, browser, and Storybook suites against this locked version only.
-The declared peer range remains `>=10.6.0 || ^11.0.0-0`; Storybook 10 is not
-part of the ongoing test matrix.
+The declared peer range is `^11.0.0`.
 Story format: `playground/vue` uses CSF factories (`definePreview` in
 `.storybook/preview.ts`, so new and appended stories are `meta.story(...)`);
 every other Storybook playground stays on CSF3, and the Storybook suite
