@@ -14,8 +14,20 @@ pnpm build
 ```
 
 Build before running tests or starting a playground: runtime tests and some
-hosts load `dist`. For ongoing development, run `pnpm dev` in a separate
-terminal to rebuild the library and panel when files change.
+hosts load `dist`, and the framework packages typecheck against core's
+`dist`. For ongoing development, run `pnpm dev` in a separate terminal to
+rebuild the packages and panel when files change.
+
+The repository is a pnpm workspace: `packages/core` holds the kernel,
+builders and features, `packages/ui` holds shared design tokens, icons and
+DOM primitives, and `packages/react`, `vue`, `nuxt` and `next` hold the
+framework integrations. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#repository-layout)
+for where things live.
+
+Panel tabs belong to their feature. Register a lazy tab in the feature's
+`ui.ts` and add a built-in entry if the feature lacks one. Implement
+`mount(el, panel)` and return a cleanup for listeners, subscriptions and
+timers. Use `PanelContext` to access services shared with the shell.
 
 ### Playgrounds
 
@@ -54,8 +66,11 @@ pnpm typecheck
 pnpm exec playwright test
 ```
 
+Install Chromium with `pnpm exec playwright install chromium` before running
+the panel's browser unit tests.
+
 Do not build concurrently with tests: the build clears `dist`.
-Use `pnpm test` for unit tests in watch mode.
+Use `pnpm --filter <package> test` for one package's unit tests in watch mode.
 
 For Storybook peer, indexing, generation, or launcher changes, also run:
 

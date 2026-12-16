@@ -1,0 +1,43 @@
+/* ── About pane ─────────────────── */
+.about-root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 16px;
+  padding: 32px;
+  text-align: center;
+}
+
+.about-logo svg {
+  width: 48px;
+  height: 48px;
+}
+
+.about-name {
+  font-size: var(--sb-font-size-s3);
+  font-weight: var(--sb-font-weight-bold);
+  color: var(--sb-fgcolor-default);
+}
+
+.about-version {
+  font-size: var(--sb-font-size-s1);
+  color: var(--sb-fgcolor-muted);
+  font-family: var(--sb-font-mono);
+}
+
+.about-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sb-font-size-s1);
+  color: var(--sb-color-secondary);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.about-link:hover {
+  color: var(--sb-bar-hover);
+  text-decoration: underline;
+}

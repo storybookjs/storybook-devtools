@@ -1,0 +1,61 @@
+{
+  "name": "@storybook/experimental-devtools-next",
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Next.js integration for Storybook DevTools.",
+  "author": "Yann Braga <yannbf@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/storybookjs/vite-plugin-experimental-storybook-devtools#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/storybookjs/vite-plugin-experimental-storybook-devtools.git",
+    "directory": "packages/next"
+  },
+  "bugs": {
+    "url": "https://github.com/storybookjs/vite-plugin-experimental-storybook-devtools/issues"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "test": "vitest",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "pnpm run build",
+    "release": "bumpp && pnpm publish"
+  },
+  "peerDependencies": {
+    "next": ">=15.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.3",
+    "bumpp": "^10.3.2",
+    "storybook": "11.0.6",
+    "tsdown": "^0.18.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.11"
+  },
+  "dependencies": {
+    "@devframes/hub": "^1.1.0",
+    "@devframes/next": "1.1.0",
+    "@devframes/plugin-messages": "1.1.0",
+    "@devframes/plugin-terminals": "1.1.0",
+    "@storybook/experimental-devtools": "workspace:*",
+    "@storybook/experimental-devtools-react": "workspace:*",
+    "pathe": "^2.0.3"
+  }
+}

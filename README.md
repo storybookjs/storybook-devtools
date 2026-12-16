@@ -12,12 +12,17 @@ Dev-server devtools for visual component highlighting and automatic Storybook st
 
 ## Installation
 
+Install the core package and the integration for your framework:
+
+| Framework | Packages |
+| --- | --- |
+| React | `@storybook/experimental-devtools` `@storybook/experimental-devtools-react` |
+| Vue | `@storybook/experimental-devtools` `@storybook/experimental-devtools-vue` |
+| Nuxt | `@storybook/experimental-devtools` `@storybook/experimental-devtools-nuxt` |
+| Next.js | `@storybook/experimental-devtools` `@storybook/experimental-devtools-next` |
+
 ```bash
-npm install @storybook/experimental-devtools
-# or
-pnpm add @storybook/experimental-devtools
-# or
-yarn add @storybook/experimental-devtools
+pnpm add -D @storybook/experimental-devtools @storybook/experimental-devtools-react
 ```
 
 ### Peer Dependencies
@@ -28,6 +33,9 @@ yarn add @storybook/experimental-devtools
 
 ## Quick Start
 
+The core package provides one entry per builder (`/vite`, `/rsbuild`); each
+takes a `framework` from a framework package.
+
 ### React
 
 ```typescript
@@ -35,13 +43,14 @@ yarn add @storybook/experimental-devtools
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { DevTools } from '@vitejs/devtools'
-import componentHighlighter from '@storybook/experimental-devtools/react'
+import { storybookDevtools } from '@storybook/experimental-devtools/vite'
+import { react as reactFramework } from '@storybook/experimental-devtools-react'
 
 export default defineConfig({
   plugins: [
     react(),
     DevTools(),
-    componentHighlighter(),
+    storybookDevtools({ framework: reactFramework() }),
   ],
 })
 ```
@@ -53,13 +62,14 @@ export default defineConfig({
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { DevTools } from '@vitejs/devtools'
-import componentHighlighter from '@storybook/experimental-devtools/vue'
+import { storybookDevtools } from '@storybook/experimental-devtools/vite'
+import { vue as vueFramework } from '@storybook/experimental-devtools-vue'
 
 export default defineConfig({
   plugins: [
     vue(),
     DevTools(),
-    componentHighlighter(),
+    storybookDevtools({ framework: vueFramework() }),
   ],
 })
 ```
@@ -80,11 +90,11 @@ For Nuxt 4.5:
 ```typescript
 // nuxt.config.ts
 import { defineNuxtConfig } from 'nuxt/config'
-import componentHighlighter, {
+import storybookDevtoolsNuxt, {
   getNuxtDevToolsHookScript,
   getNuxtViteDevToolsInjectionScript,
   viteDevToolsBridgeModule,
-} from '@storybook/experimental-devtools/nuxt'
+} from '@storybook/experimental-devtools-nuxt'
 
 export default defineNuxtConfig({
   ssr: true,
@@ -112,7 +122,7 @@ export default defineNuxtConfig({
       enabled: true,
       clientAuth: false,
     },
-    plugins: [componentHighlighter()],
+    plugins: [storybookDevtoolsNuxt()],
   },
 })
 ```
@@ -122,22 +132,15 @@ the DevTools dock and its assets are reachable through Nuxt's dev server, and
 add both head scripts so the highlighter is wired up before and after
 hydration. Pin `vite.server.host` if the page and the DevTools websocket need
 to agree on a host (for example `127.0.0.1`). When running Storybook for Nuxt
-components, disable `vite.devtools.enabled` and omit the module, the component
-highlighter plugin, and the head scripts from the Storybook process.
+components, disable `vite.devtools.enabled` and omit the module, the
+`storybookDevtoolsNuxt()` plugin, and the head scripts from the Storybook process.
 
 Older Nuxt builders may require `DevTools()` instead of `vite.devtools.enabled`.
 Do not use both options together.
 
-### Vite (unified entry)
-
-Alternatively, import `storybookDevtools` from
-`@storybook/experimental-devtools/vite` and use
-`storybookDevtools({ framework: 'react' })` or
-`storybookDevtools({ framework: 'vue' })` in your Vite plugins.
-
 ### Rsbuild (rspack)
 
-`./rsbuild` mounts the same instrumentation and dock on an Rsbuild project.
+`/rsbuild` mounts the same instrumentation and dock on an Rsbuild project.
 No `@vitejs/devtools` plugin is needed here.
 
 ```typescript
@@ -145,11 +148,12 @@ No `@vitejs/devtools` plugin is needed here.
 import { defineConfig } from '@rsbuild/core'
 import { pluginReact } from '@rsbuild/plugin-react'
 import { storybookDevtoolsRsbuild } from '@storybook/experimental-devtools/rsbuild'
+import { react } from '@storybook/experimental-devtools-react'
 
 export default defineConfig({
   plugins: [
     pluginReact(),
-    storybookDevtoolsRsbuild({ framework: 'react' }),
+    storybookDevtoolsRsbuild({ framework: react() }),
   ],
 })
 ```
@@ -157,18 +161,18 @@ export default defineConfig({
 Options:
 
 - **`clientAuth`** *(default `true`)* — set `clientAuth: false` to skip the interactive auth gate for single-user localhost or E2E setups.
-- **`framework: 'vue'`** is accepted but not yet verified on Rsbuild.
-- **`dedupeReact`** works the same as on Vite — see [Configuration](#configuration).
+- **`framework: vue()`** is accepted but not yet verified on Rsbuild.
 
 ### Next.js (webpack)
 
-`./next` mounts the same instrumentation on Next's App Router dev server
-(`next dev`, webpack). Turbopack is unsupported — see below.
+`@storybook/experimental-devtools-next` mounts the same instrumentation on
+Next's App Router dev server (`next dev`, webpack). Turbopack is unsupported —
+see below.
 
 ```typescript
 // next.config.ts
 import type { NextConfig } from 'next'
-import { withStorybookDevtools } from '@storybook/experimental-devtools/next'
+import { withStorybookDevtools } from '@storybook/experimental-devtools-next'
 
 const nextConfig: NextConfig = {
   // Next's App Router treats a leading-underscore path segment as private
@@ -189,7 +193,7 @@ export default withStorybookDevtools()(nextConfig)
 
 ```typescript
 // app/internal-devframes-hub/[[...path]]/route.ts
-import { createStorybookDevtoolsRoute } from '@storybook/experimental-devtools/next'
+import { createStorybookDevtoolsRoute } from '@storybook/experimental-devtools-next'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -199,7 +203,7 @@ export const { GET, POST, DELETE } = createStorybookDevtoolsRoute()
 
 ```typescript
 // app/internal-devframes-client/[[...path]]/route.ts
-import { createStorybookDevtoolsClientBundleRoute } from '@storybook/experimental-devtools/next'
+import { createStorybookDevtoolsClientBundleRoute } from '@storybook/experimental-devtools-next'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -279,19 +283,26 @@ the component's directory. If the index is unavailable, it looks for
 
 ## Configuration
 
-Pass options to `componentHighlighter()` (or your host's integration):
+Builder options (`storybookDevtools()`, `storybookDevtoolsRsbuild()`, and the
+Nuxt and Next integrations):
 
 | Option | Default | Purpose |
 |--------|---------|---------|
+| `framework` | Required on Vite and Rsbuild | The framework integration, e.g. `react()` or `vue()` |
 | `include` | React: `**/*.{tsx,jsx}`; Vue/Nuxt: `**/*.vue` | File patterns to instrument |
 | `exclude` | Dependencies, build output, declarations, and story files | File patterns to skip |
 | `storiesDir` | Alongside the component | Subdirectory for generated stories |
 | `debugMode` | `false` | Enable debug logging |
 | `force` | `false` | Enable instrumentation in production builds |
-| `dedupeReact` | `'auto'` | Prevent conflicting React versions; `true` always deduplicates, `false` disables it |
-| `rsc` | `false` (`true` on Next.js) | Instrument only modules with their own `"use client"` directive |
 | `hookInjection` | `'html'` on Vite | Use `'entry'` for setups without an HTML transform |
 | `entry` | Unset | Entry-module patterns; required with `hookInjection: 'entry'` |
+
+React options, passed to `react()`:
+
+| Option | Default | Purpose |
+|--------|---------|---------|
+| `dedupe` | `'auto'` | Prevent conflicting React versions; `true` always deduplicates, `false` disables it |
+| `rsc` | `false` (`true` on Next.js) | Instrument only modules with their own `"use client"` directive |
 
 React 18 and 19 are supported. See [React patterns](./docs/REACT_PATTERNS.md)
 for supported component patterns and detection limitations.

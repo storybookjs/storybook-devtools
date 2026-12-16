@@ -1,14 +1,15 @@
 /// <reference types="vitest/config" />
 /// <reference types="vite/client" />
 
-import path from 'node:path'
+import path from 'pathe'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { playwright } from '@vitest/browser-playwright'
 
-import componentHighlighter from '../../src/frameworks/react/plugin'
+import { storybookDevtools } from '../../packages/core/src/builders/vite'
+import { react as reactFramework } from '../../packages/react/src'
 
 const r = (filepath: string) =>
   fileURLToPath(new URL(filepath, import.meta.url))
@@ -30,7 +31,8 @@ export default defineConfig({
     react(),
     process.env.STORYBOOK
       ? null
-      : componentHighlighter({
+      : storybookDevtools({
+          framework: reactFramework(),
           storybookUrl: process.env.STORYBOOK_E2E_URL || 'http://localhost:6006',
           debugMode: true,
         }),
@@ -38,13 +40,13 @@ export default defineConfig({
   resolve: {
     alias: {
       '@storybook/experimental-devtools/client/listeners': r(
-        '../../src/client/listeners.ts',
+        '../../packages/core/src/client/listeners.ts',
       ),
       '@storybook/experimental-devtools/client/overlay': r(
-        '../../src/client/overlay.ts',
+        '../../packages/core/src/features/highlighter/client/overlay/index.ts',
       ),
       '@storybook/experimental-devtools/client/vite-devtools': r(
-        '../../src/client/vite-devtools.ts',
+        '../../packages/core/src/client/vite-devtools.ts',
       ),
     },
   },

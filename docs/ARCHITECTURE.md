@@ -7,11 +7,80 @@ Reference for contributors and coding agents.
 `@storybook/experimental-devtools` tracks rendered components in
 dev, overlays highlights in the browser, and generates Storybook stories from
 runtime props. It supports React, Vue, and Nuxt SSR (via the Vue
-integration), on three bundler hosts: Vite (`./react`, `./vue`, `./vite`;
-Nuxt rides this), Rsbuild/rspack (`./rsbuild`), and Next.js/webpack
-(`./next`, React only).
+integration), on three bundler hosts: Vite (`./vite`; Nuxt rides this),
+Rsbuild/rspack (`./rsbuild`), and Next.js/webpack (React only).
 
 See `docs/SUPPORTED_FRAMEWORKS.md` for the current framework list.
+
+## Repository layout
+
+A pnpm workspace. Each framework is its own package; core holds everything
+framework-neutral.
+
+Use `pathe` for filesystem path operations so paths used in story imports and
+index matching use forward slashes across platforms.
+
+| Package | Contents |
+| --- | --- |
+| `packages/core` (`@storybook/experimental-devtools`) | Kernel, instrumentation, builders, features, panel, in-page client |
+| `packages/ui` (`@storybook/experimental-devtools-ui`) | Private workspace package with shared design tokens, icons and DOM primitives |
+| `packages/react` | `react()`: transform, runtime module, devtools hook, story generator, dedupe check |
+| `packages/vue` | `vue()`: SFC transform, runtime module, devtools hook, story generator |
+| `packages/nuxt` | Vite plugin on `vue()`, SSR head scripts, dev-server bridge module |
+| `packages/next` | Next config composer and route handlers on `react()` and the webpack builder |
+
+Inside `packages/core/src`:
+
+| Directory | Responsibility |
+| --- | --- |
+| `kernel/` | Framework contract (`defineFramework`), module API (`defineDevtoolsModule`), hooks, host context, options, devframe and hub assembly |
+| `instrumentation/` | Portable unplugin transform core, runtime helpers, diagnostics, Storybook peer check |
+| `builders/vite`, `builders/rsbuild`, `builders/webpack` | One adapter per bundler; `builders/shared` holds the client-bundle route, sidecar port and framework bundler config |
+| `features/<name>/` | One directory per feature: its module (`index.ts`), RPC functions (`rpc/`), services, in-page code (`client/`) and panel tab (`panel/`) |
+| `panel/` | Panel shell: bootstrap, rail and tabs, RPC client, shared panel state and styles |
+| `client/` | In-page shell: the `listeners` and `vite-devtools` entries, registry sync and client RPC handlers |
+| `shared/` | Code used by both server and browser: registry types, story matching, story-file patterns |
+
+`./internal` exports what the framework packages and custom hosts need. It is
+not a stable public API.
+
+## Modules
+
+Every feature is a `DevtoolsModule` (`kernel/module.ts`), registered in order by
+`features/index.ts` (`builtinModules`), followed by any passed through the
+internal `modules` builder option. A module can declare:
+
+- `rpc` and `sharedState`, registered under the `component-highlighter` scope
+  in every devframe context (`kernel/devframe.ts`);
+- `setup(ctx, host)`, run in every devframe context after registration;
+- `setupHub({ ctx, host, devtoolsDockId, dockClientScript })`, run once per hub
+  for docks, commands, terminals and messages (`kernel/hub.ts`);
+- `hooks`, registered once per host on a `hookable` registry
+  (`kernel/hooks.ts`). `story:written` fires after a story file is written;
+  the story-index module invalidates the index from it;
+- `ui.panelTabs`, with stable IDs, titles, icons, order and lazy `load` functions.
+  Each entry mounts into a pane with `PanelContext` and returns a cleanup that
+  runs on switch. The context provides RPC, shared state, selection, panel
+  navigation, URLs and notifications. Use `ui.setup` for subscriptions that
+  need to stay active when the module's tab is closed.
+
+`features/builtin-modules.ts` defines the ordered built-in entries used to
+assemble server `builtinModules` and the panel's browser registry. Keep the
+UI descriptors free of server imports. Only these built-in contributions are
+bundled into the panel. Feature state such as coverage search, inspector
+render versions and the story index cache lives with the feature.
+
+Each feature also augments devframe's RPC registries for the client functions
+and shared states it owns; `features/index.ts` builds the server-function
+types from the built-in modules' `rpc` tuples.
+
+A framework is a `FrameworkConfig` (`kernel/framework.ts`): detection and
+transform, the runtime module's virtual id and source/built paths, the
+Storybook framework package, the story file extension, a lazy
+`loadStoryGenerator`, the inline devtools hook, and `bundlerConfig` for the
+aliases, pre-bundling and dedupe its runtime needs. The Vite and Rsbuild
+builders apply that config without knowing which framework it is; the webpack
+builder (Next) does not apply it yet.
 
 ## Runtime flow
 
@@ -21,34 +90,34 @@ story generation, and server-side story indexing for coverage.
 
 ### 1. Plugin setup
 
-`src/unplugin.ts` is the portable instrumentation core, built on `unplugin`.
+`packages/core/src/instrumentation/unplugin.ts` is the portable instrumentation core, built on `unplugin`.
 It owns the transform pipeline (filter → `framework.detect` →
 `framework.transform`), coverage tracking, diagnostics dedupe, and virtual
 module resolution. Each bundler host (below) wraps it with its own adapter.
 
-`src/hub-setup.ts` registers the hub surfaces shared by all three hosts:
-notifications, diagnostics, the terminals reference, the
+`packages/core/src/kernel/hub.ts` registers instrumentation diagnostics and runs each
+module's `setupHub`: notifications, the terminals reference, the
 `component-highlighter` action dock, and the Mod+K commands.
 
-`src/react-dedupe.ts` detects a React-major mismatch between the app and
+`packages/react/src/dedupe.ts` detects a React-major mismatch between the app and
 this plugin's own `react-element-to-jsx-string` dependency, and decides
 whether to add `react`/`react-dom` to the bundler's dedupe list.
 
-`src/devframe.ts` defines the `storybook-devtools` devframe: it registers
+`packages/core/src/kernel/devframe.ts` defines the `storybook-devtools` devframe: it registers
 the RPC surface and shared state, and serves the panel as `clientAssets`.
 
-`src/storybook-project.ts` reads the user's real Storybook config —
+`packages/core/src/features/story-index/storybook-project.ts` reads the user's real Storybook config —
 framework package, renderer, builder, stories globs, addons — via
 `getStorybookInfo` from `storybook/internal/common`, and the repository root
 via `getProjectRoot` from the same module. `createStoryIndexService({ cwd,
 logDebug })` calls `resolveStorybookProject(cwd)` itself and exposes the
-promise as `.project`, so each host (`create-component-highlighter-plugin.ts`,
-`rsbuild.ts`, `next.ts`) constructs one object at setup and awaits nothing on
+promise as `.project`, so each host (`builders/vite/plugin.ts`,
+`builders/rsbuild/index.ts`, and the Next package) constructs one object at setup and awaits nothing on
 the startup path. It resolves to `null` when no `.storybook/main` config is
 found (or `getStorybookInfo` throws for any other reason). The one derived
 value handlers need — the framework package for generated stories and the
 docs URL — is resolved once per host as `CreateStorybookDevframeDeps.storybookFramework`
-(`resolveStorybookFramework` in `src/context.ts`), which falls back to the
+(`resolveStorybookFramework` in `packages/core/src/kernel/context.ts`), which falls back to the
 framework's static `storybookFramework` default (e.g. `@storybook/react-vite`).
 `getProjectRoot` has no `cwd` parameter of its own (always resolves against
 the real `process.cwd()`); `resolveProjectRootSync` wraps it behind a lazy
@@ -66,7 +135,7 @@ messages, and docks.
 
 ### 2. Framework transform
 
-`src/frameworks/<fw>/transform.ts` runs at build time. Neither transform
+`packages/*/src/<fw>/transform.ts` runs at build time. Neither transform
 wraps components.
 
 - **React**: parses the module with Storybook's parser (not a direct
@@ -74,13 +143,10 @@ wraps components.
   exported component, `__chRegisterMeta(Component, { componentName,
   filePath, relativeFilePath, sourceId, isDefaultExport })`, after the
   module body. The module's own text and line numbers are untouched, and
-  so is the fiber tree. The parser depends on the Storybook: Babel from
-  `storybook/internal/babel` on Storybook 10 and on 11 prereleases without
-  storybookjs/storybook#36613 (`transform-babel.ts`), `parseModule` from
-  `storybook/internal/csf-tools` with #36613 (`transform-estree.ts`). Each reads the same facts from its AST: the
-  `"use client"` directive, whether there is JSX, and the exported
-  component bindings. `transform.ts` picks one the first time it runs, by
-  whether csf-tools have `parseModule`.
+  so is the fiber tree. `module-facts.ts` parses with `parseModule` from
+  `storybook/internal/csf-tools` (OXC, ESTree nodes) and reads the facts
+  the transform works on: the `"use client"` directive, whether there is
+  JSX, and the exported component bindings.
 - **Vue**: prepends a runtime import and `registerComponentSource(filePath)`
   call to the `<script setup>`/`<script>` block. Everything else is preserved
   byte-for-byte. The runtime accepts only these source paths, respecting the
@@ -92,25 +158,25 @@ surfaced as DevTools diagnostics.
 
 ### 3. Browser runtime
 
-`src/frameworks/<fw>/runtime-module.ts` and `src/runtime-helpers.ts` run in
+`packages/*/src/<fw>/runtime-module.ts` and `packages/core/src/instrumentation/runtime-helpers.ts` run in
 the browser. The devtools hook script must reach the page before the
 framework's renderer registers, via one of two `hookInjection` modes:
 `'html'` (default, Vite only — `transformIndexHtml` head-prepends it) or
 `'entry'` (prepended to the app's entry module, matched by the `entry`
 option).
 
-- **React**: `src/frameworks/react/devtools-hook.ts` installs a minimal
+- **React**: `packages/react/src/devtools-hook.ts` installs a minimal
   `__REACT_DEVTOOLS_GLOBAL_HOOK__` before react-dom registers. The runtime
   module subscribes via `window.__chInstallCommitHandler` and walks the
   live fiber tree on every commit, reading the `__chRegisterMeta` tag off
   `fiber.type`/`elementType`.
-- **Vue**: `src/frameworks/vue/devtools-hook.ts` installs a minimal
+- **Vue**: `packages/vue/src/devtools-hook.ts` installs a minimal
   `__VUE_DEVTOOLS_GLOBAL_HOOK__` before `createApp` runs. The runtime
   module subscribes via `window.__chInstallVueHandler` to Vue's
   `component:added`/`updated`/`removed` events, keyed per instance in a
   `WeakMap`. The hook must expose `cleanupBuffer()` (returning `false`), or
   `@vue/runtime-core` never emits `component:removed`.
-- **Nuxt SSR**: `src/frameworks/nuxt/plugin.ts` reuses the Vue Vite plugin,
+- **Nuxt SSR**: `packages/nuxt/src/index.ts` reuses the Vue Vite plugin,
   exposing `getNuxtDevToolsHookScript()` for `nuxt.config.ts` to inject
   before hydration, plus a `viteDevToolsBridgeModule` Nuxt module that
   makes the DevTools HTTP surface reachable through Nuxt's dev server.
@@ -123,14 +189,14 @@ first commit, the runtime replays its full registry when
 
 ### 4. Overlay + listeners
 
-`src/client/overlay.ts`, `src/client/listeners.ts`, and
-`src/client/context-menu.ts` run in the browser page, connecting to the
+`packages/core/src/features/highlighter/client/overlay/index.ts`, `packages/core/src/client/listeners.ts`, and
+`packages/core/src/features/highlighter/client/context-menu/index.ts` run in the browser page, connecting to the
 host-published client context via `getHostClientContext()` — separate from
 the panel, which connects as its own devframe SPA. `listeners.ts` dispatches
 `component-highlighter:listeners-ready` once attached, triggering the
 runtime replay above. It renders highlight rectangles in
 `#component-highlighter-container`, handles hover/click/keyboard shortcuts,
-and drives the Shadow DOM context menu. `src/client/interaction-recorder.ts`
+and drives the Shadow DOM context menu. `packages/core/src/features/story-generation/client/interaction-recorder.ts`
 captures user actions as play-function steps for "Create with Interactions".
 
 `vite-devtools.ts` handles the action dock's lifecycle. The hub selects an
@@ -157,7 +223,7 @@ second import-analysis pass. This matters for Nuxt's `/_nuxt/` base; leaving
 that browser URL prefix in the module specifier prevents source resolution.
 The Nuxt 4.5 playground uses Vite's native `devtools.enabled` option rather
 than adding another explicit `DevTools()` plugin.
-Vue prop serialization uses `frameworks/vue/serialize-value.ts` to bound
+Vue prop serialization uses `packages/vue/src/serialize-value.ts` to bound
 object/array traversal at six levels and replace circular references with
 `[Circular]`, matching React's bounded-serialization approach. Shared objects
 in separate branches remain serializable. SSR tests reject highlighter
@@ -169,7 +235,7 @@ them from postponing app sync.
 
 ### 5. DevTools panel
 
-`src/panel/panel.ts` is served as the devframe's `clientAssets` SPA at
+`packages/core/src/panel/panel.ts` is served as the devframe's `clientAssets` SPA at
 `/__storybook-devtools/`. Four tabs: Storybook (embedded iframe), Component Highlighter, Coverage
 (dashboard, bulk "Generate all"), and About (documentation and GitHub links).
 The rail uses a monochrome Storybook icon; the About page retains the full logo.
@@ -197,20 +263,20 @@ panes without recreating them. Refreshing props for the same instance preserves
 the active tab, draft name, and loaded docs/story frames; a changed story index
 or Storybook running state rebuilds the panes. A build version discards stale
 async renders after a newer selection. `findDocsEntry`
-(`src/utils/story-matching.ts`) decides which entry belongs to the component:
+(`packages/core/src/shared/story-matching.ts`) decides which entry belongs to the component:
 an `autodocs`-tagged entry (Storybook synthesises it from the stories file,
 so it shares that file's `importPath`/`title`) or an `attached-mdx` entry
 (an `.mdx` file using `<Meta of={ComponentStories} />`, matched through its
 `storiesImports`); `unattached-mdx` entries never match. When both exist,
 the attached MDX entry wins. This runs against the full `storybook-index`
-RPC payload (`src/rpc/functions/storybook-index.ts`, a raw proxy of
+RPC payload (`packages/core/src/features/story-index/rpc/storybook-index.ts`, a raw proxy of
 Storybook's own `/index.json`, docs entries included) — unlike
-`src/story-index.ts`'s server-side generator, which coverage and
+`packages/core/src/features/story-index/service.ts`'s server-side generator, which coverage and
 `check-story` read and which only ever produces/consumes `type: 'story'`
 entries, so docs entries never reach coverage's `hasStory` decision, the
 story-creation/append path, or "visit story" navigation.
 
-`src/client/notification-styles.ts` adapts the existing hub toasts inside the
+`packages/core/src/features/notifications/client/styles.ts` adapts the existing hub toasts inside the
 embedded/standalone dock shadow root to Storybook’s inverse notification
 surface, typography, spacing and dismiss button. The hub still owns message
 history, dismissal, timing and actions. This adapter targets hub-ui 1.x
@@ -234,55 +300,45 @@ serialized props count as failures, not successful creations. Single saves
 retain their individual notifications. File invalidation and story-created
 broadcasts still happen for each write.
 
-`src/frameworks/<fw>/story-generator.ts` receives a payload over RPC,
+`packages/*/src/<fw>/story-generator.ts` receives a payload over RPC,
 generates framework-specific story source (React `.stories.tsx`, Vue
 `.stories.ts`), writes or appends the file, and broadcasts
 `component-highlighter:story-created` back to the client.
 
 The work splits in two. **Serialisation** — live props to story source —
-stays hand-rolled in `src/utils/story-generator.ts` (`generateArgsContent`,
+stays hand-rolled in `packages/core/src/features/story-generation/story-generator.ts` (`generateArgsContent`,
 `formatPropValue`, JSX/Vue-slot handling, `toValidStoryName`); Storybook has
 no equivalent, since its own `save-story` flow re-serialises args that were
 already typed rather than arbitrary runtime values. **File mutation** —
 appending the rendered export to a file that already exists — runs through
-`src/utils/csf-writer.ts`. `loadCsf().parse()` validates the file. The
+`packages/core/src/features/story-generation/csf-writer.ts`.
+`loadCsf().parse()` validates the file. The
 export name is deduped against every top-level name the file declares or
 exports, its stories included. Import merging matches exported symbols,
 reuses aliases, promotes type-only bindings when a value is needed, and
 allocates free names for collisions. Only references in the appended
 snippet are rewritten, skipping names a local shadows.
 
-Those rules are written once, in `csf-writer.ts`. The reads and edits of
-the file's syntax go through a `StoryFileEditor`, with one implementation
-per Storybook, picked by whether csf-tools have `parseModule` and imported
-lazily:
-
-- `csf-writer-babel.ts` (Babel csf-tools) edits `csf._ast`, parses the
-  snippet with `babelParse`, renames with Babel's `traverse`, and prints
-  the file with `printCsf`. Recast reuses each untouched node's original
-  source, so comments, quote style and formatting elsewhere in the file
-  survive.
-- `csf-writer-estree.ts` (ESTree csf-tools, #36613) makes text edits
-  through the `CsfFile`'s own `editor`. `CsfFile.setImport` adds a value
-  import, into an existing import of the module when one can take it;
-  `setImportSpecifiers` and `insertAfterImports` add a type-only one, and
-  `removeStatement` drops an emptied one. Top-level names come from the
-  editor's scope analysis (`scopes.program.bindings` and
-  `scopes.tsDeclarationNames`), plus the names of `export { … }`
-  specifiers. Every commit parses and indexes the file again, so an edit
-  that leaves invalid CSF throws and the writer falls back to the text
-  splice. Promoting a type-only import waits for the value import that
-  replaces it, and both go in one commit: a file that re-exports the type
-  (`export type { fn }`) is not valid CSF with neither import. The snippet is
-  parsed in its own `SourceEditor`, whose scope analysis finds the
-  references to rename. The story goes after everything else in the file,
-  a blank line apart.
-
-The two differ in one visible way: recast puts a blank line before an
-added import, the text edits do not.
+Those rules are written in `csf-writer.ts`. The reads and edits of the
+file's syntax sit next to it in `story-file-editor.ts` (`openStoryFile`),
+which makes text edits through the `CsfFile`'s own `editor`, so code the
+writer does not touch stays as written. `CsfFile.setImport` adds a value
+import, into an existing import of the module when one can take it;
+`setImportSpecifiers` and `insertAfterImports` add a type-only one, and
+`removeStatement` drops an emptied one. Top-level names come from the
+editor's scope analysis (`scopes.program.bindings` and
+`scopes.tsDeclarationNames`), plus the names of `export { … }`
+specifiers. Every commit parses and indexes the file again, so an edit
+that leaves invalid CSF throws and the writer falls back to the text
+splice. Promoting a type-only import waits for the value import that
+replaces it, and both go in one commit: a file that re-exports the type
+(`export type { fn }`) is not valid CSF with neither import. The snippet is
+parsed in its own `SourceEditor`, whose scope analysis finds the
+references to rename. The story goes after everything else in the file,
+a blank line apart.
 
 Generators are `async` because `storybook/internal/csf-tools` is imported
-lazily — same `webpackIgnore` reasoning as `src/story-index.ts`.
+lazily — same `webpackIgnore` reasoning as `packages/core/src/features/story-index/service.ts`.
 
 Concurrent saves to the same output file are queued around the complete
 read/generate/format/write operation, preventing lost exports.
@@ -291,13 +347,13 @@ Each generator computes the story's required imports
 (`collectRequiredImports`) and the story's object literal once, then either
 hands both to `writeStoryIntoCsf` (the file exists) or prints them into the
 new-file template (it doesn't). `renderStoryExport` in
-`src/utils/story-generator.ts` is the one definition of the export around
+`packages/core/src/features/story-generation/story-generator.ts` is the one definition of the export around
 the object, for both paths.
 
 **Story format.** Two formats are written: CSF3 (`export const X: Story =
 {…}`) and CSF factories (`export const X = meta.story({…})`, no
 `Meta`/`StoryObj` imports). A new file follows the project:
-`src/utils/csf-format.ts` (`resolveStoryFormat`) reports a factory project
+`packages/core/src/features/story-generation/csf-format.ts` (`resolveStoryFormat`) reports a factory project
 when `.storybook/preview` imports `definePreview` from a storybook package —
 Storybook's own `isCsfFactoryPreview(loadConfig(...))`, loaded lazily —
 and the renderer is React or Vue; a missing config directory, missing
@@ -310,11 +366,10 @@ yields a bare `.storybook/preview` for a story next to the config dir). It
 must end in `/preview`, which `CsfFile` requires to accept
 `preview.meta(...)`. An *append* ignores the project's preview and follows
 the file (`exportStyle` of the `StoryFileEditor`): a factory file gets
-`<metaVar>.story({…})`. The Babel editor reads the meta variable from
-`CsfFile._metaVariableName`; csf-tools have no public name for it, so the
-ESTree editor reads it from the first `metaVar.story()` story, or, in a
-file without stories, from the variable the `.meta()` call around the
-meta's object initializes. It checks that the appended export was indexed
+`<metaVar>.story({…})`. csf-tools have no public name for the meta
+variable, so the editor reads it from the variable the `.meta()` call
+around the meta's object initializes, else from the first
+`metaVar.story()` story. It checks that the appended export was indexed
 as a story and falls back to the text splice otherwise. A CSF3 file reuses its
 first story's `: Type` annotation or `satisfies` clause, else the `Story`
 alias if the file declares one, else no annotation. Mixing formats makes
@@ -323,10 +378,8 @@ factory file (`const x = preview.meta(`) and never emits CSF3 into it.
 
 **Line endings.** The writer detects the existing file's line ending (CRLF
 when most breaks are CRLF, else LF) and normalises the result to it.
-Neither editor keeps it on its own: `printCsf` defaults to `os.EOL` on
-Storybook 10, so the Babel editor passes the ending as `lineTerminator`,
-and csf-tools' `SourceEditor` ends every line like the file's first one,
-which differs for a file with mixed endings.
+csf-tools' `SourceEditor` does not keep it on its own: it ends every line
+like the file's first one, which differs for a file with mixed endings.
 
 **Fallback rule.** `writeStoryIntoCsf` returns `{ code, exportName,
 fallbackReason? }`. When `loadCsf` throws — a story file with
@@ -345,7 +398,7 @@ prettier/editorconfig config is missing.
 
 ### 7. Story index and coverage (server)
 
-`src/story-index.ts` serves the index everything server-side matches
+`packages/core/src/features/story-index/service.ts` serves the index everything server-side matches
 against. `createStoryIndexService({ cwd, logDebug })` returns `{ cwd,
 project, getIndex(), invalidate(filePath?, { removed? }) }` and picks between two
 strategies behind that one `getIndex()`:
@@ -392,19 +445,18 @@ of repeating the same failure forever. `resolveProjectRootSync` (used for the
 from more than one cwd.
 
 Consumers match through `findStoryCandidates`
-(`src/utils/story-matching.ts`) on `componentPath`/`importPath`/title rather
+(`packages/core/src/shared/story-matching.ts`) on `componentPath`/`importPath`/title rather
 than a naming convention of their own: `collectCoverage` in
-`src/coverage-dashboard.ts` (used by the `get-coverage` RPC and
-`hub-setup.ts`'s "Write Stories for Missing Components" command) and the
+`packages/core/src/features/coverage/dashboard.ts` (used by the `get-coverage` RPC and
+the coverage module's "Write Stories for Missing Components" command) and the
 `check-story` RPC behind the overlay's create/open affordance. The panel's
 `storybook-index` RPC is not one of them: it navigates by story id, which
 only Storybook's own `index.json` can supply. The one definition of "this
-file is a story file" lives in `src/utils/story-files.ts` and is shared with
-`src/unplugin.ts`'s instrumentation `exclude` globs and `watchChange`
+file is a story file" lives in `packages/core/src/shared/story-files.ts` and is shared with
+`packages/core/src/instrumentation/unplugin.ts`'s instrumentation `exclude` globs and `watchChange`
 filter.
 
-Index entries with `subtype: 'test'` (component tests, present in Storybook
-10.6 and 11) are not stories: Storybook nests them under their `parent`
+Index entries with `subtype: 'test'` (component tests) are not stories: Storybook nests them under their `parent`
 story in the sidebar and leaves them out of component entry selection, so
 `findStoryCandidates` skips them. That keeps them out of `hasStory`, story
 counts, story cards and "visit story"; entries without a `subtype` (older
@@ -427,13 +479,13 @@ Request-time file checks provide correctness when those events are absent.
 A full `invalidate()` discards the generator and reloads config through
 `getStorybookInfo(..., { skipCache: true })`, bypassing Storybook's own cache
 as well as ours. Config changes still require full invalidation or a host
-restart. Each host constructs one `storyIndexService` instance at setup (`src/context.ts`
+restart. Each host constructs one `storyIndexService` instance at setup (`packages/core/src/kernel/context.ts`
 carries it on the devframe deps). On Vite, that construction happens in
 `configResolved`, not in the plugin factory: the factory runs before Vite
 resolves `root`, so building the service there would anchor `.storybook`
 lookup and every importPath-relative path to `process.cwd()` instead of the
 app root — wrong for a monorepo with `root` set, or for Nuxt's own Vite
-context. `create-component-highlighter-plugin.ts` exposes
+context. `builders/vite/plugin.ts` exposes
 `storyIndexService`/`storybookFramework` on `CreateStorybookDevframeDeps` as
 getters over module-scoped variables assigned in `configResolved`, so the
 devframe/RPC setup that runs after it (and reads `deps` by reference) sees
@@ -452,18 +504,14 @@ which runs in the route-handler process — is reliable.
 for tsconfig-paths resolution. A string-literal dynamic `import()` is still
 *statically bundled* by webpack even though it only *runs* lazily, so
 without care Next's server build fails trying to parse that binary as a
-module. `src/story-index.ts`, `src/storybook-project.ts`,
-`src/storybook-launch.ts` and `src/utils/csf-writer.ts` mark every such
+module. `packages/core/src/features/story-index/service.ts`, `packages/core/src/features/story-index/storybook-project.ts`,
+`packages/core/src/features/storybook-process/launch.ts` and `packages/core/src/features/story-generation/csf-writer.ts` mark every such
 import with a `/* webpackIgnore: true */` magic comment — inert on
 Vite/Rollup, which don't recognize it — so webpack leaves them as real
-runtime `import()`s instead of bundling them. `csf-writer-babel.ts` loads
-`storybook/internal/babel` the same way, and for a second reason: the AST it
-assembles is printed by csf-tools' recast, which only reprints nodes it
-recognises as unchanged, so a Babel copy bundled by webpack mixed with the
-natively loaded csf-tools makes every append fall back to the text splice.
+runtime `import()`s instead of bundling them.
 
 **Peer dependency loading.** `storybook` is a required peer. Node-side
-code reaches `storybook/internal/*` through `src/storybook-peer.ts`
+code reaches `storybook/internal/*` through `packages/core/src/instrumentation/storybook-peer.ts`
 (`loadStorybookInternal`, a memoised `createRequire` load behind a version
 check against the `peerDependencies` floor, `>=10.6.0 || ^11.0.0-0`; the
 check compares prereleases per semver) or through a lazy `import()`,
@@ -473,7 +521,7 @@ every static import before any body runs, so a missing or too-old
 internal subpath. `createComponentHighlighterUnplugin` calls
 `assertStorybookPeer()` so every host reports the requirement once at
 config load. Modules shared with the browser bundles
-(`src/utils/story-matching.ts`) keep a static import of the browser-safe
+(`packages/core/src/shared/story-matching.ts`) keep a static import of the browser-safe
 `storybook/internal/csf/csf-utils` chunk, which `createRequire` cannot
 replace there.
 
@@ -481,9 +529,9 @@ replace there.
 
 | Host | Entry file | Instrumentation mount | Hook delivery | Dock/panel serving |
 |------|-----------|------------------------|---------------|---------------------|
-| Vite | `src/create-component-highlighter-plugin.ts` | `unplugin.vite()`, plus Vite-only hooks (`config`, `configResolved`, `configureServer`, `transformIndexHtml`, `handleHotUpdate`) | `'html'` via `transformIndexHtml`, or `'entry'` | devframe mounted through Vite's own dev server; dock client resolved via Vite's `/@id/{specifier}` |
-| Rsbuild | `src/rsbuild.ts` (`storybookDevtoolsRsbuild`) | `unplugin.rspack()` in `modifyRspackConfig` | Devtools-hook script and dock bootstrap injected via `modifyHTMLTags` | `@devframes/hub` mounted on the dev server's Connect middlewares in `onBeforeStartDevServer`, over a sidecar WebSocket; dock client bundle served from `dist/client-bundled/` at `/__storybook-devtools-client/vite-devtools.mjs` |
-| Next.js | `src/next.ts` (`withStorybookDevtools`) | `unplugin.webpack()` in `next.config.ts`'s `webpack()`, restricted to the dev client compilation | `'entry'` only, targeting Next's client bootstrap modules | Two route handlers a consuming app mounts: `createStorybookDevtoolsRoute()` (hub over a sidecar WebSocket) and `createStorybookDevtoolsClientBundleRoute()` (same client-bundle URL convention as Rsbuild); both exposed via `next.config.ts` `rewrites()` since App Router treats leading-underscore paths as private |
+| Vite | `packages/core/src/builders/vite/plugin.ts` | `unplugin.vite()`, plus Vite-only hooks (`config`, `configResolved`, `configureServer`, `transformIndexHtml`, `handleHotUpdate`) | `'html'` via `transformIndexHtml`, or `'entry'` | devframe mounted through Vite's own dev server; dock client resolved via Vite's `/@id/{specifier}` |
+| Rsbuild | `packages/core/src/builders/rsbuild/index.ts` (`storybookDevtoolsRsbuild`) | `unplugin.rspack()` in `modifyRspackConfig` | Devtools-hook script and dock bootstrap injected via `modifyHTMLTags` | `@devframes/hub` mounted on the dev server's Connect middlewares in `onBeforeStartDevServer`, over a sidecar WebSocket; dock client bundle served from `dist/client-bundled/` at `/__storybook-devtools-client/vite-devtools.mjs` |
+| Next.js | `packages/next/src/config.ts` (`withStorybookDevtools`) | `createWebpackInstrumentation()` (`builders/webpack`) in `next.config.ts`'s `webpack()`, restricted to the dev client compilation | `'entry'` only, targeting Next's client bootstrap modules | Two route handlers a consuming app mounts: `createStorybookDevtoolsRoute()` (hub over a sidecar WebSocket) and `createStorybookDevtoolsClientBundleRoute()` (same client-bundle URL convention as Rsbuild); both exposed via `next.config.ts` `rewrites()` since App Router treats leading-underscore paths as private |
 
 Notes:
 
@@ -498,8 +546,8 @@ Notes:
 ## Server RPC surface
 
 There is no HTTP middleware. Every server routine is a `devframe` RPC
-function, one file per function under `src/rpc/functions/`, collected by
-`src/rpc/index.ts` into `serverFunctions`. Functions declare bare names; the
+function, one file per function under `packages/core/src/features/*/rpc/`, listed in
+its feature module's `rpc` array. Functions declare bare names; the
 `component-highlighter` scope namespaces them on the wire (e.g. `create-story`
 → `component-highlighter:create-story`).
 
@@ -531,7 +579,7 @@ function, one file per function under `src/rpc/functions/`, collected by
 (`storybook-dev`) in devframe's Terminals dock, so prompts like a
 port-conflict question can be answered. That dock is a separate devframe,
 `@devframes/plugin-terminals`: `@vitejs/devtools` mounts it on the Vite
-host, and `src/next.ts` / `src/rsbuild.ts` mount it on their hubs so every
+host, and `packages/next/src/route.ts` / `packages/core/src/builders/rsbuild/hub.ts` mount it on their hubs so every
 host has the same dock. `storybook-status` reports
 `terminalDockAvailable` from the hub's registered docks, and the panel's
 "Open Terminal" buttons and the failure toast's action are omitted when it
@@ -539,9 +587,9 @@ is false (a custom hub without the dock). The launch command is built by
 `storybook-launch.ts`, which detects the project's package manager via
 `storybook/internal/common`'s `JsPackageManagerFactory` and falls back to
 `npx` when detection fails; the command is `storybook dev -p <port>` with no
-browser flag. Storybook 10.6 and 11.0.0-alpha.1 open a browser by default
-and later 11 builds only with `--open`, while `--no-open` is an unknown
-option on the latter, so the child's env sets `BROWSER=none` instead — the
+browser flag. Whether a browser opens by default, and whether `--no-open`
+is a known option, changed across Storybook 11 builds, so the child's env
+sets `BROWSER=none` instead — the
 launcher honours it in every version (`openBrowser` returns without opening) — and
 `--ci` is avoided because it also disables the prompts below. The child
 inherits the host dev server's env
@@ -555,7 +603,7 @@ session stays registered for its scrollback; the next start respawns it.
 Open-in-editor goes through the `@devframes/service-open` wire service,
 registered on every host as `devframes:service:open:open-in-editor`. The
 panel and overlay feature-detect it (`hasOpenService()` in
-`src/client/overlay.ts`, checking the synced `devframes:services` shared
+`packages/core/src/features/highlighter/client/overlay/index.ts`, checking the synced `devframes:services` shared
 state) and fall back to Vite's `/__open-in-editor` endpoint only when no
 install of the service has advertised itself at all.
 
@@ -572,59 +620,38 @@ their hub, so this plugin's installation is the only one there.
 
 | Module | Responsibility |
 |--------|---------------|
-| `src/unplugin.ts` | Portable instrumentation core: transform pipeline, coverage tracking, diagnostics, virtual-module resolution |
-| `src/create-component-highlighter-plugin.ts` | Vite adapter and devframe mount |
-| `src/rsbuild.ts` | Rsbuild/rspack adapter |
-| `src/next.ts` | Next.js/webpack adapter and route-handler factories |
-| `src/hub-setup.ts` | Host-neutral hub surfaces: docks, commands, terminals, diagnostics |
-| `src/react-dedupe.ts` | React-major-mismatch detection driving `resolve.dedupe` |
-| `src/vite.ts` | `./vite` entry: resolves the framework config and delegates to the Vite adapter |
-| `src/devframe.ts` | The `storybook-devtools` devframe definition |
-| `src/storybook-project.ts` | Reads the user's real Storybook framework/renderer/builder/stories/addons and repository root from their `.storybook/main` config, via `storybook/internal/common` |
-| `src/storybook-process.ts` | Storybook process lifecycle: session slot, start-failure tracking, terminal/session id constants |
-| `src/rpc/functions/` | One file per RPC function |
-| `src/rpc/index.ts` | `serverFunctions` barrel and RPC/shared-state type augmentation |
-| `src/context.ts` | Maps a devframe context to the deps it was created with |
-| `src/devframe-export.ts` | `./devframe` entry for mounting the definition in a custom DevTools host |
-| `src/frameworks/<fw>/transform.ts` | Build-time tagging (React metadata call; Vue runtime import and source registration) |
-| `src/frameworks/react/devtools-hook.ts` | Inline script installing the React DevTools global hook |
-| `src/frameworks/vue/devtools-hook.ts` | Inline script installing the Vue DevTools global hook |
-| `src/frameworks/nuxt/plugin.ts` | Nuxt entry: SSR head-script helpers and the dev-server bridge module |
-| `src/frameworks/<fw>/runtime-module.ts` | Runtime instance registration and prop serialization |
-| `src/frameworks/<fw>/story-generator.ts` | Framework-specific story code output |
-| `src/runtime-helpers.ts` | Shared runtime tracking: DOM anchoring, serialization coalescer, live prop-edit machinery |
-| `src/client/listeners.ts` | Event wiring, highlight mode state, keyboard shortcuts |
-| `src/client/overlay.ts` | Highlight rendering, story file cache, save actions |
-| `src/client/context-menu.ts` | Context menu UI (Shadow DOM) |
-| `src/client/highlight-machine.ts` | Highlight/selection state machine |
-| `src/client/highlight-label.ts` | Highlight label rendering |
-| `src/client/interaction-recorder.ts` | User interaction recording for play functions |
-| `src/client/coverage-actions.ts` | Client-side coverage actions (scroll, highlight) triggered by the panel |
-| `src/client/vite-devtools.ts` | DevTools dock lifecycle, client RPC handler registration |
-| `src/client/logger.ts` | Debug logging (`window.__componentHighlighterDebug`) |
-| `src/client/utils/host-context.ts` | Resolves the app-page client context across embedded/standalone hosts |
-| `src/client/utils/format-utils.ts` | Value formatting for the context menu |
-| `src/client/utils/html-preview.ts` | HTML preview rendering for prop values |
-| `src/client/utils/prop-utils.ts` | Prop classification, editability, badge utilities |
-| `src/client/utils/prop-editor.ts` | Shared inline prop editor form builder |
-| `src/panel/panel.ts` | DevTools panel tabs |
-| `src/utils/story-matching.ts` | Story-to-component matching against Storybook's `index.json`, visit-target selection, and docs-entry matching (`findDocsEntry`) |
-| `src/utils/instance-selection.ts` | Props fingerprinting and picking one live instance per variant for story creation, preferring an instance with live edits || `src/utils/story-generator.ts` | Shared story generation utilities (naming, args formatting) |
-| `src/utils/csf-writer.ts` | Append/dedupe/import-merge for existing story files in the file's own format (CSF3 or factory) and line endings, with a regex-splice fallback, plus prettier formatting |
-| `src/utils/csf-writer-babel.ts`, `src/utils/csf-writer-estree.ts` | The writer's syntax reads and edits with the Babel and the ESTree csf-tools |
-| `src/utils/csf-format.ts` | Whether the project's preview is a CSF factory preview, and the preview import specifier for new factory story files |
-| `src/utils/normalize-runtime-imports.ts` | Normalizes runtime import specifiers across hosts |
-| `src/utils/storybook-docs-url.ts` | Resolves the Storybook docs URL for the "Open Docs" command |
-| `src/codegen/interactions-to-code.ts` | Converts recorded interactions to play-function code |
-| `src/codegen/generate-query.ts` | Generates Testing Library queries from recorded targets |
-| `src/codegen/args-to-string.ts` | Serializes args objects to source strings |
-| `src/codegen/combine-interactions.ts` | Combines/deduplicates sequential interaction steps |
-| `src/codegen/get-interaction-event.ts` | Maps DOM events to interaction event types |
-| `src/coverage-dashboard.ts` | Server-side coverage computation: `hasStory` from story index entries |
-| `src/story-index.ts` | Builds/serves the story index (real Storybook index, else synthesised from a story-file scan), with invalidation |
-| `src/utils/story-files.ts` | The one definition of "this file is a story file": exclude globs, watch filter, indexer test, scan names |
-| `src/notifications.ts` | Notification abstraction (DevTools Logs API + console fallback) |
-| `src/shared-types.ts` | Shared server/client types |
+| `packages/core/src/kernel/framework.ts` | `FrameworkConfig` contract and `defineFramework` |
+| `packages/core/src/kernel/module.ts` | `DevtoolsModule` contract and `defineDevtoolsModule` |
+| `packages/core/src/kernel/hooks.ts` | Host hook registry (`hookable`) |
+| `packages/core/src/kernel/context.ts` | Host deps and state; maps a devframe context to its deps |
+| `packages/core/src/kernel/devframe.ts` | The `storybook-devtools` devframe: module RPC and shared state, panel assets |
+| `packages/core/src/kernel/hub.ts` | Diagnostics and each module's `setupHub` |
+| `packages/core/src/kernel/options.ts` | Builder options shared by every host |
+| `packages/core/src/features/builtin-modules.ts` | Shared module order and browser-safe UI registry |
+| `packages/core/src/features/index.ts` | Server module assembly and RPC type augmentation |
+| `packages/core/src/instrumentation/unplugin.ts` | Portable instrumentation core: transform pipeline, coverage tracking, virtual-module resolution |
+| `packages/core/src/instrumentation/diagnostics.ts` | `CH_*` diagnostics catalog |
+| `packages/core/src/instrumentation/runtime-helpers.ts` | Shared runtime tracking: DOM anchoring, serialization coalescer, live prop-edit machinery |
+| `packages/core/src/builders/vite/` | Vite builder: transform plugin, Vite config, devframe mount |
+| `packages/core/src/builders/rsbuild/` | Rsbuild builder: rspack instrumentation, HTML tags, hub and client-bundle middleware |
+| `packages/core/src/builders/webpack/` | webpack instrumentation and the `virtual:` scheme relay |
+| `packages/core/src/builders/shared/` | Client-bundle serving, sidecar port, framework bundler config |
+| `packages/core/src/features/highlighter/` | Registry, selection, live props; overlay and context menu (`client/`); inspector tab (`panel/`) |
+| `packages/core/src/features/coverage/` | Coverage computation, coverage commands, coverage tab |
+| `packages/core/src/features/story-generation/` | Story RPCs, CSF writer (`csf-writer.ts`, with its csf-tools reads and edits in `story-file-editor.ts`) and format, story-file helpers (`story-file/`), interaction recording and codegen |
+| `packages/core/src/features/story-index/` | Story index service and Storybook project resolution |
+| `packages/core/src/features/storybook-process/` | Storybook launch, process lifecycle, Storybook tab |
+| `packages/core/src/features/notifications/` | Notification abstraction (DevTools Logs API + console fallback) |
+| `packages/core/src/features/navigation/` | Panel config, tab navigation, docs URL and command |
+| `packages/core/src/panel/` | Panel shell: lifecycle and rail in `tabs.ts`, shared services in `context.ts`, `state.ts` and `rpc.ts` |
+| `packages/ui/src/` | Shared light and dark tokens, icons and prop editor for the panel and context menu |
+| `packages/core/src/client/listeners.ts` | In-page entry: event wiring, highlight mode state, keyboard shortcuts |
+| `packages/core/src/client/vite-devtools.ts` | DevTools dock action script |
+| `packages/core/src/shared/` | Registry types, story matching, instance selection, story-file patterns |
+| `packages/react/src/` | React transform (module parsing in `module-facts.ts`), runtime module, devtools hook, story generator, dedupe check |
+| `packages/vue/src/` | Vue transform, runtime module, devtools hook, prop serialization, story generator |
+| `packages/nuxt/src/index.ts` | Nuxt Vite plugin, SSR head-script helpers, dev-server bridge module |
+| `packages/next/src/` | `config.ts` (webpack composition), `route.ts` and `client-bundle-route.ts`, cross-module `global-state.ts` |
 
 ## Window globals (automation / testing hooks)
 
@@ -737,9 +764,9 @@ function, the server broadcasts, a client-registered handler acts on the DOM.
    transform tags only modules with a leading `"use client"` directive,
    leaving server-component modules untouched so the client runtime never
    enters the server graph. Owned by
-   `src/frameworks/react/transform.ts` (the gate) and the
-   `hasUseClientDirective` of `transform-babel.ts` and `transform-estree.ts`,
-   covered by the "RSC mode" unit tests.
+   `packages/react/src/transform.ts` (the gate) and
+   `hasUseClientDirective` in `module-facts.ts`, covered by the "RSC mode"
+   unit tests.
 
 9. **Hook script loads before module scripts.** The inline DevTools hook
    must be injected into `<head>` before any module script, so it exists
@@ -752,7 +779,7 @@ function, the server broadcasts, a client-registered handler acts on the DOM.
     hook contract and fiber fields stable since React 16. Source identity
     comes from the `__chRegisterMeta` tag, not React internals.
 
-11. **React dedupe only on a detected mismatch.** `dedupeReact` (default
+11. **React dedupe only on a detected mismatch.** `react({ dedupe })` (default
     `'auto'`) adds `react`/`react-dom` to the bundler's dedupe list only when
     `resolveReactDedupe` detects a React-major mismatch between the app and
     this plugin's own `react-element-to-jsx-string` dependency. Single-
@@ -832,7 +859,7 @@ existing servers; `STORYBOOK_E2E_URL` changes the playgrounds' Storybook URL and
 the integration suite's target together. The serial suite must also run
 separately from unit tests, because it mutates fixtures used by indexing tests.
 
-`tests/package-dependencies.test.ts` parses built ESM imports and checks that
+`packages/core/tests/package-dependencies.test.ts` parses built ESM imports and checks that
 external packages are declared as dependencies or peers, rather than relying
 on workspace hoisting. `@vue/compiler-sfc` and `@vitejs/devtools-kit` are runtime
 dependencies; `react-is` is resolved directly by the React adapters and is also

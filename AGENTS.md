@@ -4,6 +4,30 @@ Guidance for AI coding agents working in this repository.
 
 Read `docs/ARCHITECTURE.md` early for implementation/refactor tasks.
 
+## Repository layout
+
+This is a pnpm workspace: `packages/core` (`@storybook/experimental-devtools`),
+`packages/ui` for shared browser UI, and one package per framework (`packages/react`, `vue`, `nuxt`, `next`);
+`playground/*` are the host apps and `e2e/` holds the browser suites. Root
+scripts (`pnpm build`, `pnpm test`, `pnpm typecheck`) run across the packages
+in dependency order; Playwright runs from the root. Framework packages import
+core through `@storybook/experimental-devtools/internal`, which resolves to
+core's `dist`, so build before typechecking them.
+
+- New functionality goes in a feature module (`packages/core/src/features/<name>/`)
+  registered in `features/index.ts`, with its RPC functions and client code
+  inside that directory. Contribute panel tabs through the feature's `ui.ts`
+  and the browser-safe entries in `features/builtin-modules.ts`. Put DOM
+  primitives shared by the panel and context menu in `packages/ui`. Don't add framework checks to core.
+  Extend `FrameworkConfig` instead.
+- Keep files reviewable. When a file grows past a few hundred lines, split it
+  along its sections rather than appending to it.
+
+`playground/next` installs the Next package as an injected copy (see
+`dependenciesMeta` in its `package.json`) so Next externalizes it like a
+published dependency. pnpm refreshes that copy after `pnpm build`; watch mode
+(`pnpm dev`) does not, so rebuild before checking a change in the Next playground.
+
 ## Goals
 
 - Ship minimal, correct changes.
@@ -34,7 +58,7 @@ Read `docs/ARCHITECTURE.md` early for implementation/refactor tasks.
      RSC gate (`rsc: true`) needs a real server component in the render
      tree, which the `rsc: false` SPA playgrounds don't have. The `"use
      client"` transform gate itself is covered by unit tests
-     (`src/frameworks/react/transform.test.ts` → "RSC mode");
+     (`packages/react/src/transform.test.ts` → "RSC mode");
      `e2e/playground-next-detection.spec.ts` covers the runtime registry.
    - React 18 and 19 are both required and both E2E-gated.
    - `playground/vue` is the CSF-factories project (`definePreview` in
@@ -141,7 +165,7 @@ ctx.rpc.requestTrustWithToken(token);
   (custom titles, stories outside the component's directory) rather than
   only a sibling `Name.stories.*` file; falls back to the sibling-file
   scan when there's no Storybook project or indexing fails
-  (`src/story-index.ts`, `src/coverage-dashboard.ts`)
+  (`packages/core/src/features/story-index/service.ts`, `packages/core/src/features/coverage/dashboard.ts`)
 - Hover on coverage rows: highlight overlays appear on app page (`[data-coverage-highlight]`)
 - Highlight toggle: `window.__componentHighlighterIsActive()` reflects state, cursor changes
 - First dock activation: click the real Component Highlighter button on a fresh
@@ -170,12 +194,12 @@ ctx.rpc.requestTrustWithToken(token);
   Properties and footer visibility while scrolling. Docs appears only for a matching autodocs
   or attached MDX entry. Verify arrows/Home/End, one lazy docs iframe retained
   across tab switches and prop refreshes, and draft name preservation for the
-  same selection (`buildDetailTabs` in `src/panel/panel.ts`).
+  same selection (`buildDetailTabs` in `packages/core/src/features/highlighter/panel/detail-tabs.ts`).
 
 ### Communication architecture
 
 All panel↔client communication uses Vite DevTools RPC (no `window.parent`).
-Client broadcast handlers are registered in `listeners.ts` via `autoInitRpc()` —
+Client broadcast handlers are registered in `client/rpc-handlers.ts` via `autoInitRpc()` —
 they work before dock activation. See `docs/ARCHITECTURE.md` for the full RPC table.
 
 ## Required Validation Before Handoff
@@ -191,24 +215,6 @@ pnpm exec playwright test
 
 Build before tests: runtime-helper tests and Next/Rsbuild load `dist`.
 Do not build concurrently with tests; the build clears that directory.
-
-The React transform and the story writer read syntax through Storybook,
-which parses with Babel on Storybook 10 (and 11 prereleases without
-storybookjs/storybook#36613) and into ESTree nodes with #36613. Those reads
-live in `src/**/*-babel.ts` and
-`src/**/*-estree.ts`, picked at runtime by whether
-`storybook/internal/csf-tools` has `parseModule`. `pnpm test` and
-`pnpm typecheck` cover the path of the installed `storybook`;
-`pnpm typecheck` skips the other path's files, and tests written for one
-path skip themselves on the other (`src/test-utils/csf-tools.ts`). The
-`storybook` dev dependency is `10.6.3`, so CI checks the Babel path. To
-check the ESTree path, install a Storybook with `parseModule` locally
-(`pnpm add -D storybook@https://pkg.pr.new/storybook@b26f35e`, a canary of
-Storybook `next`), run both, and restore `package.json` and
-`pnpm-lock.yaml`. The two writers differ only in a blank
-line recast adds before a new import; story-generator tests strip it with
-`withoutAddedImportGap` and check it against the installed path, so both
-paths share one snapshot each.
 
 For Storybook peer, indexing, generation, or launcher changes, also run:
 
@@ -243,12 +249,9 @@ Run the broader test set too when the change touches more than one area.
 
 ### Storybook version
 
-Run validation against the Storybook versions pinned in the workspace,
-using `pnpm install --frozen-lockfile`: the playgrounds pin
-`11.0.0-alpha.1`, and the root `storybook` dev dependency, which the plugin
-source resolves, is `10.6.3`.
-CI runs these same versions without a version matrix or dependency
-re-pinning.
+Run validation against the Storybook 11 version pinned in the workspace
+(currently `11.0.6`), using `pnpm install --frozen-lockfile`.
+CI runs this same version without a version matrix or dependency re-pinning.
 
 The playgrounds' own Vitest story projects are not wired into
 `pnpm --filter <playground> test` (the config nests `test.test`, so Vitest
@@ -274,7 +277,9 @@ or a playground spec path, not the shared suite's `.ts` filename.
 The DevTools panel UI uses vanilla JS + Shadow DOM. Do **not** introduce React or Emotion just for styling. Instead, use Storybook's design tokens as CSS custom properties injected at the Shadow DOM root.
 
 ### In-repo skill
-See `.agents/skills/storybook-ui/SKILL.md` for implementation guidance.
+See `.agents/skills/storybook-ui/SKILL.md` for implementation guidance. Import
+`@storybook/experimental-devtools-ui/tokens.css` for a panel document and use
+`getSbTokenStyles()` from the same package inside a shadow root.
 
 ### Token injection pattern
 

@@ -1,7 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@rsbuild/core'
 import { pluginReact } from '@rsbuild/plugin-react'
-import storybookDevtoolsRsbuild from '../../src/rsbuild'
+import storybookDevtoolsRsbuild from '../../packages/core/src/builders/rsbuild'
+import { react } from '../../packages/react/src'
 
 const r = (filepath: string) => fileURLToPath(new URL(filepath, import.meta.url))
 
@@ -9,7 +10,7 @@ export default defineConfig({
   plugins: [
     pluginReact(),
     storybookDevtoolsRsbuild({
-      framework: 'react',
+      framework: react(),
       storybookUrl: process.env.STORYBOOK_E2E_URL || 'http://localhost:6006',
       debugMode: true,
       clientAuth: false,
