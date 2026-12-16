@@ -11,10 +11,11 @@
     "start": "next start"
   },
   "dependencies": {
+    "@storybook/experimental-devtools": "workspace:*",
+    "@storybook/experimental-devtools-next": "workspace:*",
     "next": "15.5.24",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "@storybook/experimental-devtools": "link:../.."
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0",
@@ -28,5 +29,10 @@
     "playwright": "^1.57.0",
     "storybook": "11.0.0-alpha.1",
     "typescript": "^5.9.3"
+  },
+  "dependenciesMeta": {
+    "@storybook/experimental-devtools-next": {
+      "injected": true
+    }
   }
 }

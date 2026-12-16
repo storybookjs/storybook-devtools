@@ -1,4 +1,4 @@
-import { registerAgentSuite } from './common-agent-suite'
+import { registerMcpSuite } from './common-mcp-suite'
 import { registerPanelRenderSuite } from './common-panel-render-suite'
 import { test, expect } from '@playwright/test'
 import { registerCommonHighlighterSuite } from './common-highlighter-suite'
@@ -242,5 +242,5 @@ registerHighlightPanelStateSuite(test as any)
 registerLivePropEditSuite(test as any)
 registerListenersReplaySuite(test as any)
 
-registerAgentSuite()
+registerMcpSuite()
 registerPanelRenderSuite(test as any, expect as any, { componentName: 'TaskCard' })

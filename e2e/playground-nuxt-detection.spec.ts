@@ -1,4 +1,4 @@
-import { registerAgentSuite } from './common-agent-suite'
+import { registerMcpSuite } from './common-mcp-suite'
 import { test, expect } from '@playwright/test'
 import { registerCommonHighlighterSuite } from './common-highlighter-suite'
 import { registerHighlightPanelStateSuite } from './common-highlight-panel-state-suite'
@@ -176,4 +176,4 @@ registerSsrSuite(test as any, expect as any, {
   markerText: 'Server-rendered at',
 })
 
-registerAgentSuite()
+registerMcpSuite()

@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
-import componentHighlighter from '../../src/frameworks/vue/plugin'
+import { storybookDevtools } from '../../packages/core/src/builders/vite'
+import { vue as vueFramework } from '../../packages/vue/src'
 
 const r = (filepath: string) =>
   fileURLToPath(new URL(filepath, import.meta.url))
@@ -23,7 +24,8 @@ export default defineConfig({
     vue(),
     process.env.STORYBOOK
       ? null
-      : componentHighlighter({
+      : storybookDevtools({
+          framework: vueFramework(),
           storybookUrl: process.env.STORYBOOK_E2E_URL || 'http://localhost:6006',
           debugMode: false,
         }),
@@ -31,13 +33,13 @@ export default defineConfig({
   resolve: {
     alias: {
       '@storybook/experimental-devtools/client/listeners': r(
-        '../../src/client/listeners.ts',
+        '../../packages/core/src/client/listeners.ts',
       ),
       '@storybook/experimental-devtools/client/overlay': r(
-        '../../src/client/overlay.ts',
+        '../../packages/core/src/features/highlighter/client/overlay/index.ts',
       ),
       '@storybook/experimental-devtools/client/vite-devtools': r(
-        '../../src/client/vite-devtools.ts',
+        '../../packages/core/src/client/vite-devtools.ts',
       ),
     },
   },

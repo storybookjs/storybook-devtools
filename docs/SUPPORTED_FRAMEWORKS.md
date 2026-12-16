@@ -16,18 +16,21 @@ Support is a (framework × host) matrix, not just a framework list:
 | Vue | verified (`playground/vue`) | accepted, not playground/E2E-verified | n/a |
 | Nuxt SSR | verified (`playground/nuxt`) — rides the Vue integration on Vite | n/a — Nuxt is a Vite framework | n/a |
 
-Vite: `./react`, `./vue`, or the unified `./vite` entry. Rsbuild: `./rsbuild`
-(`storybookDevtoolsRsbuild({ framework })`). Next.js: `./next`
-(`withStorybookDevtools()`). See the README's per-host sections for setup
-and host-specific options.
+Vite: `storybookDevtools({ framework })` from
+`@storybook/experimental-devtools/vite`. Rsbuild:
+`storybookDevtoolsRsbuild({ framework })` from `/rsbuild`. The framework comes
+from `@storybook/experimental-devtools-react` (`react()`) or
+`-vue` (`vue()`). Nuxt: `@storybook/experimental-devtools-nuxt`. Next.js:
+`withStorybookDevtools()` from `@storybook/experimental-devtools-next`. See the
+README's per-host sections for setup and host-specific options.
 
-The read-only runtime MCP MVP is exercised across all six playgrounds, including
+The read-only runtime MCP is exercised across all six playgrounds, including
 React 18 and both SSR hosts. Storybook MCP is installed in the five playgrounds
 with Storybook configuration; React 18 retains its intentional no-config fallback.
 MCP story tests use isolated Vitest browser projects on React, Vue and Nuxt.
 The rendered-page component-tree tool is React-only initially, covering React
 18/19 on Vite, Rsbuild and Next. Vue/Nuxt report unsupported rather than an empty tree.
-See [agent setup and evidence limits](./AGENT_MVP.md).
+See [runtime MCP setup and limits](./RUNTIME_MCP.md).
 The shared browser suite exercises first-click highlighter activation and
 repeated close/reopen through the actual dock on all six playgrounds. A separate
 serial suite launches Storybook and verifies generated stories and previews on
@@ -46,7 +49,7 @@ for the Vue-based playgrounds.
 
 ## React
 
-- Package: `src/frameworks/react`. React 18 and 19 are both required and
+- Package: `packages/react`. React 18 and 19 are both required and
   verified via `playground/react` (19) and `playground/react18` (18),
   Playwright projects `react-chromium` / `react18-chromium`. They share
   one source tree — `playground/react18/src` symlinks to
@@ -57,7 +60,7 @@ for the Vue-based playgrounds.
   RSC gate in `rsc: true` mode).
 - Detection reads the live fiber tree through the React DevTools global
   hook; components are never wrapped.
-- Caveat: `dedupeReact` (default `'auto'`) adds `react`/`react-dom` to
+- Caveat: `react({ dedupe })` (default `'auto'`) adds `react`/`react-dom` to
   `resolve.dedupe` only when a React-major mismatch is detected, fixing
   React 18 prop serialization automatically; `false` opts out with a
   warning.
@@ -66,9 +69,9 @@ for the Vue-based playgrounds.
 
 ## Vue
 
-- Package: `src/frameworks/vue`. Vue 3 SFCs, verified on Vite via
+- Package: `packages/vue`. Vue 3 SFCs, verified on Vite via
   `playground/vue`, `vue-chromium`.
-- Rsbuild accepts `framework: 'vue'` but has no playground or E2E
+- Rsbuild accepts `framework: vue()` but has no playground or E2E
   coverage — treat Vue-on-Rsbuild as unverified.
 - Detection installs a minimal `__VUE_DEVTOOLS_GLOBAL_HOOK__` before the
   app's `createApp` runs, then subscribes to Vue's devtools events.
@@ -91,7 +94,7 @@ for the Vue-based playgrounds.
   Nuxt's Vite plugins. The panel-launch smoke suite verifies the preview.
 
 - Verified via `playground/nuxt`, `nuxt-chromium`, as an SSR consumer of
-  the Vue integration. Package: `src/frameworks/nuxt/plugin.ts`, exporting
+  the Vue integration. Package: `packages/nuxt`, exporting
   `getNuxtDevToolsHookScript()` / `getNuxtViteDevToolsInjectionScript()`
   for `nuxt.config.ts` head injection, plus `viteDevToolsBridgeModule`.
 - Caveat: Nuxt's Nitro server routes devtools requests around Vite's

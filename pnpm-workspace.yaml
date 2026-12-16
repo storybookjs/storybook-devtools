@@ -1,7 +1,13 @@
 packages:
+  - packages/*
   - playground/*
 
 ignoreWorkspaceRootCheck: true
+
+# playground/next installs the package as an injected copy, so Next externalizes
+# it like a published dependency. Refresh that copy after each build.
+syncInjectedDepsAfterScripts:
+  - build
 
 shellEmulator: true
 

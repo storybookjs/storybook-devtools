@@ -1,0 +1,29 @@
+{
+  "name": "@storybook/experimental-devtools-ui",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared DOM primitives and design tokens for Storybook DevTools.",
+  "license": "MIT",
+  "exports": {
+    ".": { "types": "./dist/index.d.mts", "default": "./dist/index.mjs" },
+    "./tokens.css": "./src/tokens.css",
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "files": ["dist", "src/tokens.css"],
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "test": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.3",
+    "tsdown": "^0.18.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.11"
+  }
+}

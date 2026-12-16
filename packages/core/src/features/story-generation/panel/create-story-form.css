@@ -1,0 +1,18 @@
+.hl-story-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+
+.hl-story-name-row .hl-prop-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Shared footer stays reachable while Properties, Stories, or Docs scroll. */
+.hl-create-story {
+  flex-shrink: 0;
+  border-top: 1px solid var(--sb-bordercolor-default);
+  background: var(--sb-bgcolor-default);
+}

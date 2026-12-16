@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as fs from 'node:fs'
-import * as path from 'node:path'
-import { callMcp } from './common-agent-suite'
+import * as path from 'pathe'
+import { callMcp } from './common-mcp-suite'
 import { expectPreviewFormat, expectStoryFileFormat, expectedStoryFormat } from './story-format-helpers'
 
 const storybookUrl = process.env.STORYBOOK_E2E_URL || 'http://localhost:6006'

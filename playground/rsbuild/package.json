@@ -14,6 +14,8 @@
     "@rsbuild/plugin-react": "^2.1.0",
     "@storybook/addon-docs": "11.0.0-alpha.1",
     "@storybook/addon-mcp": "11.0.0-alpha.1",
+    "@storybook/experimental-devtools": "workspace:*",
+    "@storybook/experimental-devtools-react": "workspace:*",
     "@storybook/react": "11.0.0-alpha.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",

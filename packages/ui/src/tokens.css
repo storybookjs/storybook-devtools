@@ -1,0 +1,98 @@
+/* ── Storybook design tokens ─────────────────────────────────────────────── */
+:root {
+  /* Brand */
+  --sb-color-brand: #FF4785;
+  --sb-color-secondary: #006DEB;
+
+  /* Foreground */
+  --sb-fgcolor-default: #2E3338;
+  --sb-fgcolor-muted: #5C6570;
+  --sb-fgcolor-accent: #006DEB;
+  --sb-fgcolor-inverse: #FFFFFF;
+  --sb-fgcolor-positive: #427C27;
+  --sb-fgcolor-warning: #7A4100;
+  --sb-fgcolor-negative: #C23400;
+
+  /* Background */
+  --sb-bgcolor-app: #F6F9FC;
+  --sb-bgcolor-default: #FFFFFF;
+  --sb-bgcolor-muted: #F6F9FC;
+  --sb-bgcolor-hover: #DBECFF;
+  --sb-bgcolor-positive: #F1FFEB;
+  --sb-bgcolor-warning: #FFF7EB;
+  --sb-bgcolor-negative: #FFF0EB;
+  --sb-bgcolor-critical: #D13800;
+
+  /* Border */
+  --sb-bordercolor-default: hsl(212 50% 30% / 0.15);
+  --sb-bordercolor-muted: hsl(0 0% 0% / 0.1);
+  --sb-bordercolor-positive: #BFE7AC;
+  --sb-bordercolor-warning: #FFCE85;
+  --sb-bordercolor-negative: #FFC3AD;
+
+  /* Toolbar chrome */
+  --sb-bar-text: #5C6570;
+  --sb-bar-hover: #005CC7;
+  --sb-bar-selected: #0063D6;
+  --sb-bar-bg: #FFFFFF;
+
+  /* Typography */
+  --sb-font-sans: "Nunito Sans", -apple-system, ".SFNSText-Regular", "San Francisco", BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --sb-font-mono: ui-monospace, Menlo, Monaco, "Roboto Mono", "Oxygen Mono", "Ubuntu Monospace", "Source Code Pro", "Droid Sans Mono", "Courier New", monospace;
+  --sb-font-size-s1: 12px;
+  --sb-font-size-s2: 14px;
+  --sb-font-size-s3: 16px;
+  --sb-font-size-m1: 20px;
+  --sb-font-weight-regular: 400;
+  --sb-font-weight-bold: 700;
+
+  --sb-syntax-string: rgb(196, 26, 22);
+  --sb-syntax-number: rgb(28, 0, 207);
+  --sb-syntax-boolean: rgb(28, 0, 207);
+  --sb-syntax-function: rgb(13, 34, 170);
+  --sb-syntax-key: rgb(136, 19, 145);
+  --sb-syntax-null: rgb(128, 128, 128);
+
+  /* Misc */
+  --sb-border-radius: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sb-color-secondary: #479DFF;
+
+    --sb-fgcolor-default: #C9CCCF;
+    --sb-fgcolor-muted: #95999D;
+    --sb-fgcolor-accent: #479DFF;
+    --sb-fgcolor-inverse: #1B1C1D;
+    --sb-fgcolor-positive: #86CE64;
+    --sb-fgcolor-warning: #FFAD33;
+    --sb-fgcolor-negative: #FF6933;
+
+    --sb-bgcolor-app: #1B1C1D;
+    --sb-bgcolor-default: #222325;
+    --sb-bgcolor-muted: #1B1C1D;
+    --sb-bgcolor-hover: #233952;
+    --sb-bgcolor-positive: transparent;
+    --sb-bgcolor-warning: transparent;
+    --sb-bgcolor-negative: transparent;
+
+    --sb-bordercolor-default: hsl(0 0% 100% / 0.1);
+    --sb-bordercolor-muted: hsl(0 0% 100% / 0.05);
+    --sb-bordercolor-positive: hsl(101 52% 64% / 0.15);
+    --sb-bordercolor-warning: hsl(36 100% 64% / 0.15);
+    --sb-bordercolor-negative: hsl(16 100% 64% / 0.15);
+
+    --sb-bar-text: #95999D;
+    --sb-bar-hover: #70B3FF;
+    --sb-bar-selected: #479DFF;
+    --sb-bar-bg: #222325;
+
+    --sb-syntax-string: rgb(233, 63, 59);
+    --sb-syntax-number: hsl(252, 100%, 75%);
+    --sb-syntax-boolean: hsl(252, 100%, 75%);
+    --sb-syntax-function: rgb(85, 106, 242);
+    --sb-syntax-key: rgb(227, 110, 236);
+    --sb-syntax-null: rgb(127, 127, 127);
+  }
+}
