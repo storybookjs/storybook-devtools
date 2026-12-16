@@ -1,0 +1,1 @@
+export const fixtureRuntime = true
