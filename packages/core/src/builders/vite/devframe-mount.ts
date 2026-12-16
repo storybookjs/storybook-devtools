@@ -5,8 +5,8 @@ import type { CreateStorybookDevframeDeps } from '../../kernel/context'
 import { createStorybookDevframe } from '../../kernel/devframe'
 import { registerStorybookHubSurfaces } from '../../kernel/hub'
 import type { ChDiagnostics } from '../../instrumentation/diagnostics'
-import { runtimeMcpMiddleware } from '../../features/mcp/middleware'
-import { createRuntimeMcp } from '../../features/mcp/server'
+import { runtimeMcpMiddleware } from '../../features/mcp/node/middleware'
+import { createRuntimeMcp } from '../../features/mcp/node/server'
 import type { RuntimeMcpOptions } from '../../features/mcp/types'
 
 /** Mounts the devframe into Vite DevTools and registers its hub surfaces. */

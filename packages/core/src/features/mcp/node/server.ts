@@ -1,11 +1,11 @@
 import * as fs from 'fs'
 import * as path from 'pathe'
 import type { DevframeNodeContext } from 'devframe'
-import { getStorybookDevframeContext } from '../../kernel/context'
-import { findPackageRoot } from '../../kernel/package-root'
+import { getStorybookDevframeContext } from '../../../kernel/context'
+import { findPackageRoot } from '../../../kernel/package-root'
 import { queryRuntimePages } from './runtime-pages'
 import { registerRuntimeTools } from './tools'
-import type { RuntimeMcpOptions } from './types'
+import type { RuntimeMcpOptions } from '../types'
 
 /**
  * Builds the MCP fetch handler for a devframe context. The tools live on a

@@ -73,7 +73,7 @@ export {
 export { ConsoleNotificationService } from './features/notifications/service'
 
 // Runtime MCP
-export { createRuntimeMcp, type RuntimeMcp } from './features/mcp/server'
+export { createRuntimeMcp, type RuntimeMcp } from './features/mcp/node/server'
 export type {
   ComponentTreeNode,
   RenderedComponentTree,

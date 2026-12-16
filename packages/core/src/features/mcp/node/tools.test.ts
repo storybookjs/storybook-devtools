@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createHostContext } from 'devframe/node'
 import { createMcpFetchHandler } from 'devframe/adapters/mcp'
 import type { DevframeNodeContext } from 'devframe'
-import type { StoryIndex } from '../story-index/service'
+import type { StoryIndex } from '../../story-index/service'
 import { queryRuntimePages } from './runtime-pages'
 import { registerRuntimeTools } from './tools'
-import type { RuntimePage } from './types'
+import type { RuntimePage } from '../types'
 
 const page = (pageId = 'page-a'): RuntimePage => ({
   pageId, url: 'http://localhost/tasks', capturedAt: new Date().toISOString(),

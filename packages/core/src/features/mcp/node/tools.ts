@@ -1,8 +1,8 @@
 import * as path from 'pathe'
 import type { DevframeNodeContext } from 'devframe'
-import { findStoryCandidates } from '../../shared/story-matching'
-import type { StoryIndex } from '../story-index/service'
-import type { RuntimeInstance, RuntimePages, RuntimeQuery } from './types'
+import { findStoryCandidates } from '../../../shared/story-matching'
+import type { StoryIndex } from '../../story-index/service'
+import type { RuntimeInstance, RuntimePages, RuntimeQuery } from '../types'
 
 export interface RuntimeToolsDeps {
   cwd: string

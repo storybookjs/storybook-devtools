@@ -4,7 +4,7 @@ import {
   createHostState,
   setStorybookDevframeContext,
   type CreateStorybookDevframeDeps,
-} from '../../kernel/context'
+} from '../../../kernel/context'
 import { createRuntimeMcp } from './server'
 
 describe('runtime MCP boundary', () => {

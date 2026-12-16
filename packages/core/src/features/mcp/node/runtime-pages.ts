@@ -1,5 +1,5 @@
 import type { DevframeNodeContext } from 'devframe'
-import type { RuntimePage, RuntimePages, RuntimeQuery } from './types'
+import type { RuntimePage, RuntimePages, RuntimeQuery } from '../types'
 
 const SNAPSHOT_METHOD = 'component-highlighter:runtime-snapshot'
 

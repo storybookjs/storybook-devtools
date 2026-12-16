@@ -533,12 +533,15 @@ questions about the app currently open in a browser. See
 [RUNTIME_MCP.md](./RUNTIME_MCP.md) for client setup, the tool contract and its
 limits.
 
+Everything that runs in the dev server's Node process lives in `node/`, the
+browser side in `client/`; `index.ts` and `types.ts` are shared by both.
+
 | File | Responsibility |
 | --- | --- |
-| `tools.ts` | The four tools: `get-app-context`, `inspect-component`, `get-component-tree`, `get-story-gaps` |
-| `runtime-pages.ts` | Queries each trusted browser peer for a fresh snapshot, with a two-second bound per peer |
-| `server.ts` | `createRuntimeMcp(ctx, options)`: Devframe's MCP adapter on an isolated agent context |
-| `middleware.ts` | Connect middleware for Node dev servers: loopback socket check, 16 KiB body limit |
+| `node/tools.ts` | The four tools: `get-app-context`, `inspect-component`, `get-component-tree`, `get-story-gaps` |
+| `node/runtime-pages.ts` | Queries each trusted browser peer for a fresh snapshot, with a two-second bound per peer |
+| `node/server.ts` | `createRuntimeMcp(ctx, options)`: Devframe's MCP adapter on an isolated agent context |
+| `node/middleware.ts` | Connect middleware for Node dev servers: loopback socket check, 16 KiB body limit |
 | `client/runtime-snapshot.ts` | The `component-highlighter:runtime-snapshot` client query |
 | `types.ts` | Snapshot, tree and option types |
 
