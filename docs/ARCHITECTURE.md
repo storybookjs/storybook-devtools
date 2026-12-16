@@ -513,7 +513,7 @@ runtime `import()`s instead of bundling them.
 **Peer dependency loading.** `storybook` is a required peer. Node-side
 code reaches `storybook/internal/*` through `packages/core/src/instrumentation/storybook-peer.ts`
 (`loadStorybookInternal`, a memoised `createRequire` load behind a version
-check against the `peerDependencies` floor, `>=10.6.0 || ^11.0.0-0`; the
+check against the `peerDependencies` floor, `^11.0.0`; the
 check compares prereleases per semver) or through a lazy `import()`,
 never through a static import in a host entry: ES module linking resolves
 every static import before any body runs, so a missing or too-old

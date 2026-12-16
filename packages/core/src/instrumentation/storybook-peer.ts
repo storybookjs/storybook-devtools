@@ -12,8 +12,8 @@
  * Node-only: `createRequire` has no browser equivalent, so modules shared
  * with the panel and overlay bundles (`shared/story-matching.ts`) keep a
  * static import of the browser-safe `storybook/internal/csf/csf-utils`
- * chunk instead; that subpath exists in every supported Storybook major, so
- * the version floor is enforced here for the Node-side internals.
+ * chunk instead; the version floor is enforced here for the Node-side
+ * internals.
  */
 import * as fs from 'fs'
 import { createRequire } from 'module'
@@ -28,11 +28,11 @@ interface OwnPackageJson {
 }
 
 /**
- * Parses the `>=x.y.z` floor of this package's `storybook` peer range,
- * prerelease included: `11.0.0-alpha.7` from `>=11.0.0-alpha.7`.
+ * Parses the floor of this package's `storybook` peer range, a `^x.y.z` or
+ * `>=x.y.z` clause, prerelease included.
  */
 export function parseVersionFloor(range: string | undefined): string | undefined {
-  const match = range?.match(/>=\s*(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/)
+  const match = range?.match(/(?:>=|\^)\s*(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/)
   return match?.[1]
 }
 

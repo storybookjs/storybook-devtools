@@ -27,7 +27,7 @@ pnpm add -D @storybook/experimental-devtools @storybook/experimental-devtools-re
 
 ### Peer Dependencies
 
-- `storybook` 10.6 or newer.
+- `storybook` 11.0 or newer.
 - One bundler host: `vite` >= 5.0.0 with `@vitejs/devtools` >= 0.7.6, `@rsbuild/core` >= 1.1.7, or `next` (App Router, webpack dev)
 - One of: `react` >= 18.0.0 or `vue` >= 3.0.0
 

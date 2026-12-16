@@ -63,7 +63,7 @@
   "peerDependencies": {
     "@rsbuild/core": ">=1.1.7",
     "@vitejs/devtools": ">=0.7.6",
-    "storybook": ">=10.6.0 || ^11.0.0-0"
+    "storybook": "^11.0.0"
   },
   "peerDependenciesMeta": {
     "@rsbuild/core": {
