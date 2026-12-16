@@ -6,18 +6,27 @@ import { createTerminalsDevframe } from '@devframes/plugin-terminals'
 import {
   CLIENT_BUNDLE_PUBLIC_PATH,
   createHostHooks,
+  createRuntimeMcp,
   createStorybookDevframe,
   registerStorybookHubSurfaces,
   resolveDualStackSidecarPort,
   resolveModules,
   resolveStorybookFramework,
   type CreateStorybookDevframeDeps,
+  type RuntimeMcp,
+  type RuntimeMcpOptions,
 } from '@storybook/experimental-devtools/internal'
 import { nextFramework } from './framework'
 import { getGlobalState, getStoryIndexService } from './global-state'
 import { resolveNextOptions } from './options'
 
 export interface CreateStorybookDevtoolsRouteOptions {
+  /**
+   * Serves the read-only runtime MCP at `<base>storybook-devtools/mcp`. A
+   * route handler cannot tell a local caller from a remote one, so the
+   * endpoint only exists when a token is set.
+   */
+  mcp?: RuntimeMcpOptions | false
   /** Gate the hub behind interactive auth. @default true */
   auth?: boolean
   /** Pin the side-car RPC/WS port (Next routes can't accept WS upgrades). */
@@ -56,6 +65,11 @@ export interface CreateStorybookDevtoolsRouteOptions {
 export function createStorybookDevtoolsRoute(
   options: CreateStorybookDevtoolsRouteOptions = {},
 ) {
+  // A production build has no dev server to inspect; start nothing.
+  if (process.env['NODE_ENV'] === 'production') {
+    const notFound = async (_req: Request) => new Response('Not found', { status: 404 })
+    return { GET: notFound, POST: notFound, DELETE: notFound }
+  }
   const globalState = getGlobalState()
   const configured = globalState.resolvedOptions ?? resolveNextOptions({})
 
@@ -114,8 +128,8 @@ export function createStorybookDevtoolsRoute(
       ...(options.host != null ? { host: options.host } : {}),
       ...(options.origin != null ? { origin: options.origin } : {}),
       auth: options.auth ?? true,
-      // The aggregate MCP endpoint needs the optional `@devframes/agentic`
-      // peer this package doesn't declare; out of scope for the DevTools panel.
+      // The hub's aggregate MCP would expose terminals and shared state; the
+      // runtime MCP below serves the read-only tools on their own.
       mcp: false,
       // The Terminals dock is a separate devframe; `@vitejs/devtools` mounts
       // it on the Vite host, so the Next hub mounts it too for the same
@@ -134,9 +148,16 @@ export function createStorybookDevtoolsRoute(
     }),
   )
 
-  return {
-    GET: async (req: Request) => (await hubReady).handler(req),
-    POST: async (req: Request) => (await hubReady).handler(req),
-    DELETE: async (req: Request) => (await hubReady).handler(req),
+  const mcpPath = `${base}storybook-devtools/mcp`
+  const mcpToken = options.mcp ? options.mcp.token?.trim() : undefined
+  let mcp: Promise<RuntimeMcp> | undefined
+  const handler = async (req: Request) => {
+    if (new URL(req.url).pathname !== mcpPath) return (await hubReady).handler(req)
+    if (!mcpToken) return new Response('Not found', { status: 404 })
+    mcp ??= hubReady
+      .then((hub) => hub.ready())
+      .then(async (instance) => createRuntimeMcp(await instance.context, { token: mcpToken }))
+    return (await mcp).fetch(req)
   }
+  return { GET: handler, POST: handler, DELETE: handler }
 }

@@ -137,6 +137,7 @@ export function storybookDevtoolsRsbuild(
           deps,
           devtoolsDockId,
           clientAuth,
+          mcp: pluginOptions.mcp ?? {},
           onDiagnostics: (diagnostics) => {
             chDiagnostics = diagnostics
           },

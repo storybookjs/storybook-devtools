@@ -183,8 +183,13 @@ export function storybookDevtools(options: StorybookDevtoolsOptions): Plugin[] {
 
   return [
     transformPlugin,
-    createDevframeMountPlugin(deps, devtoolsDockId, (diagnostics) => {
-      chDiagnostics = diagnostics
-    }),
+    createDevframeMountPlugin(
+      deps,
+      devtoolsDockId,
+      (diagnostics) => {
+        chDiagnostics = diagnostics
+      },
+      options.mcp,
+    ),
   ]
 }

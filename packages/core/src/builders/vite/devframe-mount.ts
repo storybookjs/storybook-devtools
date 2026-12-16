@@ -5,18 +5,29 @@ import type { CreateStorybookDevframeDeps } from '../../kernel/context'
 import { createStorybookDevframe } from '../../kernel/devframe'
 import { registerStorybookHubSurfaces } from '../../kernel/hub'
 import type { ChDiagnostics } from '../../instrumentation/diagnostics'
+import { runtimeMcpMiddleware } from '../../features/mcp/node/middleware'
+import { createRuntimeMcp } from '../../features/mcp/node/server'
+import type { RuntimeMcpOptions } from '../../features/mcp/types'
 
 /** Mounts the devframe into Vite DevTools and registers its hub surfaces. */
 export function createDevframeMountPlugin(
   deps: CreateStorybookDevframeDeps,
   devtoolsDockId: string,
   onDiagnostics: (diagnostics: ChDiagnostics | null) => void,
+  mcpOptions: RuntimeMcpOptions | false = {},
 ): Plugin {
   const definition = createStorybookDevframe(deps)
 
   // Kit-only setup runs against the kit-augmented `KitNodeContext`, after
   // the devframe-level setup.
-  const kitSetup = (ctx: KitNodeContext) => {
+  const kitSetup = async (ctx: KitNodeContext) => {
+    if (mcpOptions && ctx.viteServer) {
+      const mcp = await createRuntimeMcp(ctx, mcpOptions)
+      ctx.viteServer.middlewares.use(runtimeMcpMiddleware(async () => mcp))
+      ctx.viteServer.httpServer?.once('close', () => {
+        void mcp.dispose()
+      })
+    }
     // The kit advertises Vite's `/@id/{specifier}` client-module-resolution
     // template only when it creates the devtools hub, after every plugin's
     // devtools setup — too late for the registration-time check on a

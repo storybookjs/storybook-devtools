@@ -543,9 +543,73 @@ Notes:
 - Next's RSC gate (see Invariants) defaults to `true`; it targets
   `@storybook/nextjs` only.
 
+## Runtime MCP
+
+`packages/core/src/features/mcp/` serves a read-only MCP endpoint that answers
+questions about the app currently open in a browser. See
+[RUNTIME_MCP.md](./RUNTIME_MCP.md) for client setup, the tool contract and its
+limits.
+
+Everything that runs in the dev server's Node process lives in `node/`, the
+browser side in `client/`; `index.ts` and `types.ts` are shared by both.
+
+| File | Responsibility |
+| --- | --- |
+| `node/tools.ts` | The four tools: `get-app-context`, `inspect-component`, `get-component-tree`, `get-story-gaps` |
+| `node/runtime-pages.ts` | Queries each trusted browser peer for a fresh snapshot, with a two-second bound per peer |
+| `node/server.ts` | `createRuntimeMcp(ctx, options)`: Devframe's MCP adapter on an isolated agent context |
+| `node/middleware.ts` | Connect middleware for Node dev servers: loopback socket check, 16 KiB body limit |
+| `client/runtime-snapshot.ts` | The `component-highlighter:runtime-snapshot` client query |
+| `types.ts` | Snapshot, tree and option types |
+
+The tools are registered on a separate agent context whose handlers close over
+the host's devframe context, so hub commands, write RPCs, terminals and
+shared-state resources are not reachable through the endpoint. The hub's own
+aggregate MCP stays disabled on Rsbuild and Next for the same reason. The
+adapter is imported lazily from `devframe/adapters/mcp`, which delegates to
+`@devframes/agentic`; core declares it as a runtime dependency so non-Vite
+consumers can load it.
+
+MCP is HTTP, not RPC, so the builders mount it:
+
+| Host | Mount | Path | Access |
+| --- | --- | --- | --- |
+| Vite, Nuxt | `builders/vite/devframe-mount.ts`, on the Vite dev server | `/__storybook-devtools/mcp` | Loopback socket and Origin; optional token |
+| Rsbuild | `builders/rsbuild/hub.ts`, before the hub middleware | `/__storybook-devtools/mcp` | Loopback socket and Origin; optional token |
+| Next | `packages/next/src/route.ts`, inside the hub route handler | `<base>storybook-devtools/mcp` | Origin and a required token |
+
+The `mcp` builder option (`kernel/options.ts`) defaults to enabled without a
+token; `false` disables the endpoint and `{ token }` requires a bearer token.
+A Next route handler has no socket to inspect, so it cannot tell a local
+caller from a remote one: `createStorybookDevtoolsRoute` serves the endpoint
+only when `mcp.token` is a non-empty string and answers 404 otherwise. It
+waits for the hub to start before creating the agent context. In production
+the route factory returns 404 handlers without allocating a sidecar.
+
+The client query returns a random per-page ID, the URL without query or
+fragment, the capture time, the selected instance ID and the mounted
+instances. The shared `registry` state holds one page at a time, so the
+server enumerates peers through the RPC broadcast filter and calls each one
+instead of reading it. Props are returned only for an exact instance, with a
+size limit. `StoryIndex.source` reports `storybook`, `scan` or `stale`; a
+stale index cannot establish story gaps.
+
+A framework runtime opts into the tree tool by installing
+`window.__componentHighlighterGetComponentTree(maxNodes = 500)`; pages without
+it get an explicit unsupported status. React implements it in
+`packages/react/src/component-tree.ts`: the runtime keeps the roots that have
+instrumented instances and walks their current fibers, taking identities from
+the same `fibersById` map as the registry (so memo/forwardRef deduplication
+and instance IDs match). Connected element or text output marks a component
+and its ancestors as rendered; there are no layout or viewport checks.
+Output is parent-first and capped without orphaning descendants. Exact
+inspection also consults the tree, so transparent wrappers and text-only
+components can be inspected although they have no highlighter anchor.
+
 ## Server RPC surface
 
-There is no HTTP middleware. Every server routine is a `devframe` RPC
+Panel operations use RPC rather than individual HTTP endpoints (the only
+HTTP endpoint is [runtime MCP](#runtime-mcp)). Every server routine is a `devframe` RPC
 function, one file per function under `packages/core/src/features/*/rpc/`, listed in
 its feature module's `rpc` array. Functions declare bare names; the
 `component-highlighter` scope namespaces them on the wire (e.g. `create-story`
@@ -643,15 +707,16 @@ their hub, so this plugin's installation is the only one there.
 | `packages/core/src/features/storybook-process/` | Storybook launch, process lifecycle, Storybook tab |
 | `packages/core/src/features/notifications/` | Notification abstraction (DevTools Logs API + console fallback) |
 | `packages/core/src/features/navigation/` | Panel config, tab navigation, docs URL and command |
+| `packages/core/src/features/mcp/` | Runtime MCP: read-only tools, fetch handler, Connect middleware, client snapshot query |
 | `packages/core/src/panel/` | Panel shell: lifecycle and rail in `tabs.ts`, shared services in `context.ts`, `state.ts` and `rpc.ts` |
 | `packages/ui/src/` | Shared light and dark tokens, icons and prop editor for the panel and context menu |
 | `packages/core/src/client/listeners.ts` | In-page entry: event wiring, highlight mode state, keyboard shortcuts |
 | `packages/core/src/client/vite-devtools.ts` | DevTools dock action script |
 | `packages/core/src/shared/` | Registry types, story matching, instance selection, story-file patterns |
-| `packages/react/src/` | React transform (module parsing in `module-facts.ts`), runtime module, devtools hook, story generator, dedupe check |
+| `packages/react/src/` | React transform (module parsing in `module-facts.ts`), runtime module, component tree capture, devtools hook, story generator, dedupe check |
 | `packages/vue/src/` | Vue transform, runtime module, devtools hook, prop serialization, story generator |
 | `packages/nuxt/src/index.ts` | Nuxt Vite plugin, SSR head-script helpers, dev-server bridge module |
-| `packages/next/src/` | `config.ts` (webpack composition), `route.ts` and `client-bundle-route.ts`, cross-module `global-state.ts` |
+| `packages/next/src/` | `config.ts` (webpack composition), `route.ts` (hub and token-gated runtime MCP) and `client-bundle-route.ts`, cross-module `global-state.ts` |
 
 ## Window globals (automation / testing hooks)
 
@@ -670,6 +735,7 @@ their hub, so this plugin's installation is the only one there.
 | `__componentHighlighterSetProp(id, path, {kind,text})` | Live-edit a prop; returns `{ok, error?}` |
 | `__componentHighlighterResetProp(id, path)` | Revert a previously-edited prop; returns `{ok, error?}` |
 | `__componentHighlighterGetEditedProps(id)` | Top-level prop keys currently edited, for the reset affordance |
+| `__componentHighlighterGetComponentTree(maxNodes?)` | Rendered component forest for runtime MCP; installed by runtimes that support it (React) |
 
 ## Panel-client communication (RPC-based)
 
@@ -839,6 +905,9 @@ pnpm exec playwright test -g "common highlighter features"
 # Actual dock first-click activation and panel rendering (all six hosts)
 pnpm exec playwright test -g "storybook panel render"
 
+# Runtime MCP (all six hosts)
+pnpm exec playwright test -g "Runtime MCP"
+
 # Listeners-ready registry replay (late-loading listeners recovery, all playgrounds)
 pnpm exec playwright test -g "listeners-ready registry replay"
 ```
@@ -863,7 +932,8 @@ separately from unit tests, because it mutates fixtures used by indexing tests.
 external packages are declared as dependencies or peers, rather than relying
 on workspace hoisting. `@vue/compiler-sfc` and `@vitejs/devtools-kit` are runtime
 dependencies; `react-is` is resolved directly by the React adapters and is also
-a runtime dependency. React is an optional peer for the React runtime.
+a runtime dependency. The same file checks that `@devframes/agentic` is
+declared at the version `devframe` expects. React is an optional peer for the React runtime.
 
 The playgrounds import `client/listeners` eagerly for deterministic E2E
 activation; real consuming apps don't, so their listeners module loads late
@@ -902,4 +972,5 @@ When you change any of the following, update this file in the same PR:
 - keyboard shortcuts
 - window globals
 - test architecture assumptions
+- runtime MCP tools, endpoint paths or access rules
 - framework parity expectations

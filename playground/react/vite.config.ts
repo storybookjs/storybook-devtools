@@ -1,20 +1,14 @@
-/// <reference types="vitest/config" />
 /// <reference types="vite/client" />
 
-import path from 'pathe'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
-import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
-import { playwright } from '@vitest/browser-playwright'
 
 import { storybookDevtools } from '../../packages/core/src/builders/vite'
 import { react as reactFramework } from '../../packages/react/src'
 
 const r = (filepath: string) =>
   fileURLToPath(new URL(filepath, import.meta.url))
-
-const dirname = import.meta.dirname
 
 export default defineConfig({
   devtools: {
@@ -48,27 +42,6 @@ export default defineConfig({
       '@storybook/experimental-devtools/client/vite-devtools': r(
         '../../packages/core/src/client/vite-devtools.ts',
       ),
-    },
-  },
-  // @ts-expect-error the triple slash should work, check later
-  test: {
-    plugins: [
-      storybookTest({
-        configDir: path.join(dirname, '.storybook'),
-      }),
-    ],
-    test: {
-      name: 'storybook',
-      browser: {
-        enabled: true,
-        headless: true,
-        provider: playwright({}),
-        instances: [
-          {
-            browser: 'chromium',
-          },
-        ],
-      },
     },
   },
 })

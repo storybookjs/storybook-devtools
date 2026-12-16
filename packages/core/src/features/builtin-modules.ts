@@ -13,6 +13,7 @@ export const builtinModuleEntries = [
   { name: 'story-index' },
   { name: 'storybook-process', ui: storybookProcessUi },
   { name: 'navigation', ui: navigationUi },
+  { name: 'mcp' },
 ] as const satisfies readonly { name: string; ui?: ModuleUi }[]
 
 /** Browser contributions from the same entries used to assemble builtinModules. */

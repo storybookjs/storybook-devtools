@@ -4,6 +4,7 @@ Dev-server devtools for visual component highlighting and automatic Storybook st
 
 ## Features
 
+- Give agents live component context, a React component tree, and story gaps through [runtime MCP](./docs/RUNTIME_MCP.md).
 - Highlight components and inspect or edit their live props.
 - Create stories from current props, including JSX children and Vue slots.
 - Record interactions and generate Storybook play functions.
@@ -296,6 +297,7 @@ Nuxt and Next integrations):
 | `force` | `false` | Enable instrumentation in production builds |
 | `hookInjection` | `'html'` on Vite | Use `'entry'` for setups without an HTML transform |
 | `entry` | Unset | Entry-module patterns; required with `hookInjection: 'entry'` |
+| `mcp` | Enabled, no token | [Runtime MCP](./docs/RUNTIME_MCP.md) endpoint for local agents; `false` disables it, `{ token }` requires a bearer token. On Next it is a `createStorybookDevtoolsRoute()` option and requires a token |
 
 React options, passed to `react()`:
 

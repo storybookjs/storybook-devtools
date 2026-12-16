@@ -1,5 +1,6 @@
 import type { FrameworkConfig } from './framework'
 import type { DevtoolsModule } from './module'
+import type { RuntimeMcpOptions } from '../features/mcp/types'
 
 /** Options shared by every builder. */
 export interface ComponentHighlighterOptions {
@@ -56,6 +57,12 @@ export interface ComponentHighlighterOptions {
    * when `hookInjection` is `'entry'`.
    */
   entry?: string | string[]
+  /**
+   * Read-only runtime MCP endpoint for local agents. Pass `false` to turn it
+   * off, or a token that callers must send as a bearer credential.
+   * @default {}
+   */
+  mcp?: RuntimeMcpOptions | false
   /**
    * Extra modules, registered after the built-in features.
    * @internal The module API is not stable yet.

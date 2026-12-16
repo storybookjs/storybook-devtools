@@ -73,6 +73,7 @@ published dependency. pnpm refreshes that copy after `pnpm build`; watch mode
      - `e2e/highlighter-helpers.ts`
      - `e2e/common-highlighter-suite.ts`
      - `e2e/common-listeners-replay-suite.ts` (late-loading listeners recovery)
+     - `e2e/common-mcp-suite.ts` (runtime MCP; `callMcp` is also the client for Storybook MCP checks)
      - `e2e/common-ssr-suite.ts` (SSR hosts only — raw-payload markup,
        hydration-mismatch-free boot, registry pickup of the `HydrationInfo`
        SSR-data component; registered by the Next and Nuxt specs)
@@ -216,6 +217,18 @@ pnpm exec playwright test
 Build before tests: runtime-helper tests and Next/Rsbuild load `dist`.
 Do not build concurrently with tests; the build clears that directory.
 
+Runtime MCP changes (`packages/core/src/features/mcp/`, the builder mounts,
+`packages/react/src/component-tree.ts`) must keep `e2e/common-mcp-suite.ts`
+passing on all six hosts: page-scoped identity, fresh snapshots, closed pages,
+read-only tool discovery with no `mcp` option or bearer header, and Origin
+rejection. Next always requires its configured token and must reject requests
+without it. The component tree is React-only for now: the suite checks
+ancestry, offscreen membership, stable IDs and modal mount/unmount, and an
+explicit unsupported status on Vue and Nuxt. Unit tests cover the tool
+contract, token enforcement, and portals, fragments, text output, transparent
+ancestors and truncation in the tree. Runtime MCP complements Storybook MCP,
+which the serial suite below validates.
+
 For Storybook peer, indexing, generation, or launcher changes, also run:
 
 ```bash
@@ -225,6 +238,8 @@ pnpm exec playwright test --config=playwright.storybook.config.ts
 This serial suite uses port 6006, starts Storybook through the panel,
 backs up a component's story file, creates and appends stories through RPC,
 runs the generated play function in a preview, and checks external deletion.
+It also checks Storybook MCP discovery and executes the generated story through
+`test-run` on React, Vue and Nuxt, asserting a passing-story report.
 It restores the exact original file and stops its own PTY. Keep port 6006
 free before running it. React 18 has no
 `.storybook` config: it checks fallback coverage and the launch failure UI.
@@ -253,10 +268,10 @@ Run validation against the Storybook 11 version pinned in the workspace
 (currently `11.0.6`), using `pnpm install --frozen-lockfile`.
 CI runs this same version without a version matrix or dependency re-pinning.
 
-The playgrounds' own Vitest story projects are not wired into
-`pnpm --filter <playground> test` (the config nests `test.test`, so Vitest
-finds no files); run them through a config with a top-level `storybookTest`
-plugin when a change needs that check.
+React, Vue and Nuxt have dedicated `vitest.config.ts` files with a top-level
+`storybookTest` plugin so Storybook MCP can execute browser story tests.
+Storybook 11 supplies preview annotations through that plugin, so they need no
+setup file.
 
 CI runs the build, unit tests, typecheck, and both browser suites on Node 24.
 The regular browser suite uses two CI workers across independent hosts;

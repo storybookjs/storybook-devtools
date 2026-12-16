@@ -6,6 +6,9 @@ export const dynamic = 'force-dynamic'
 const route = createStorybookDevtoolsRoute({
   // E2E must not require interactive Vite DevTools authorization.
   auth: false,
+  // Next serves runtime MCP only with a token; the shared MCP suite sends it.
+  mcp: { token: process.env.STORYBOOK_DEVTOOLS_MCP_TOKEN || 'playground-next' },
+  storybookUrl: process.env.STORYBOOK_E2E_URL || 'http://localhost:6006',
   // No pinned port: the auto-allocator probes a free port and the connection
   // meta advertises whatever was bound, so concurrent playgrounds cannot
   // collide — a pinned port fails loudly instead when another sidecar wins.

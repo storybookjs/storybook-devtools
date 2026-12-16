@@ -7,6 +7,9 @@ import type { CreateStorybookDevframeDeps } from '../../kernel/context'
 import { createStorybookDevframe } from '../../kernel/devframe'
 import { registerStorybookHubSurfaces } from '../../kernel/hub'
 import type { ChDiagnostics } from '../../instrumentation/diagnostics'
+import { runtimeMcpMiddleware } from '../../features/mcp/node/middleware'
+import { createRuntimeMcp } from '../../features/mcp/node/server'
+import type { RuntimeMcpOptions } from '../../features/mcp/types'
 import { CLIENT_BUNDLE_PUBLIC_PATH } from '../shared/client-bundle'
 import { resolveDualStackSidecarPort } from '../shared/sidecar-port'
 import { createClientBundleMiddleware } from './client-bundle-middleware'
@@ -19,12 +22,14 @@ interface MountHubOptions {
   deps: CreateStorybookDevframeDeps
   devtoolsDockId: string
   clientAuth: boolean
+  mcp: RuntimeMcpOptions | false
   onDiagnostics: (diagnostics: ChDiagnostics | null) => void
 }
 
 /** Mounts the devframes hub on the Rsbuild dev server, riding a sidecar WebSocket. */
 export async function mountRsbuildHub(options: MountHubOptions): Promise<void> {
   const { api, server, deps, devtoolsDockId, clientAuth, onDiagnostics } = options
+  const mcpOptions = options.mcp
 
   // A pinned port only binds the family named by `host` below
   // (127.0.0.1); an unrelated devframe hub can still be listening on the
@@ -43,9 +48,8 @@ export async function mountRsbuildHub(options: MountHubOptions): Promise<void> {
       createTerminalsDevframe(),
       createMessagesDevframe(),
     ],
-    // The Terminals devframe exposes an agent-callable tool, which would
-    // otherwise make the hub warn (DF0078) about the missing optional
-    // `@devframes/agentic` peer; out of scope for the DevTools panel.
+    // The hub's aggregate MCP would expose terminals and shared state; the
+    // runtime MCP below serves the read-only tools on their own.
     mcp: false,
     ui: createUi(),
     ws: { port: sidecarPort },
@@ -66,6 +70,11 @@ export async function mountRsbuildHub(options: MountHubOptions): Promise<void> {
     },
   })
 
+  if (mcpOptions) {
+    const mcp = await createRuntimeMcp(await hub.context, mcpOptions)
+    server.middlewares.use(runtimeMcpMiddleware(async () => mcp))
+    api.onCloseDevServer(() => mcp.dispose())
+  }
   server.middlewares.use(hub.nodeMiddleware)
   server.middlewares.use(createClientBundleMiddleware())
 

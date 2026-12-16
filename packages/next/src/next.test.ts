@@ -4,6 +4,7 @@ import * as path from 'pathe'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   composeNextHookScript,
+  createStorybookDevtoolsRoute,
   getNextDevToolsHookScript,
   nextFramework,
   PersistedComponentMap,
@@ -12,6 +13,7 @@ import {
   type NextConfigWebpackShape,
 } from './index'
 import { getDevToolsHookScript } from '@storybook/experimental-devtools-react'
+import { getGlobalState } from './global-state'
 
 interface WebpackConfig {
   plugins?: unknown[]
@@ -220,5 +222,39 @@ describe('PersistedComponentMap', () => {
 
     // Readers see the merged view too.
     expect(new Map(warm).size).toBe(3)
+  })
+})
+
+describe('createStorybookDevtoolsRoute runtime MCP', () => {
+  const post = (route: ReturnType<typeof createStorybookDevtoolsRoute>, base: string, headers = {}) =>
+    route.POST(
+      new Request(`http://localhost${base}storybook-devtools/mcp`, {
+        method: 'POST',
+        headers: { Origin: 'http://localhost', ...headers },
+      }),
+    )
+
+  it('serves nothing in production, even with a token, and allocates no sidecar', async () => {
+    const base = '/__mcp-production/'
+    vi.stubEnv('NODE_ENV', 'production')
+    try {
+      const route = createStorybookDevtoolsRoute({ base, mcp: { token: 'test' } })
+      const response = await post(route, base, { Authorization: 'Bearer test' })
+      expect(response.status).toBe(404)
+      expect(getGlobalState().sidecarPortByBase.has(base)).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('requires a token: the endpoint does not exist without one', async () => {
+    const base = '/__mcp-tokenless/'
+    // A pending port keeps the hub from starting; these requests never need it.
+    getGlobalState().sidecarPortByBase.set(base, new Promise(() => {}))
+    for (const mcp of [undefined, false as const, {}, { token: '' }, { token: ' ' }]) {
+      const route = createStorybookDevtoolsRoute({ base, ...(mcp === undefined ? {} : { mcp }) })
+      expect((await post(route, base)).status).toBe(404)
+      expect((await post(route, base, { Authorization: 'Bearer anything' })).status).toBe(404)
+    }
   })
 })

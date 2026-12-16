@@ -71,3 +71,11 @@ export {
   readClientBundleFile,
 } from './builders/shared/client-bundle'
 export { ConsoleNotificationService } from './features/notifications/service'
+
+// Runtime MCP
+export { createRuntimeMcp, type RuntimeMcp } from './features/mcp/node/server'
+export type {
+  ComponentTreeNode,
+  RenderedComponentTree,
+  RuntimeMcpOptions,
+} from './features/mcp/types'

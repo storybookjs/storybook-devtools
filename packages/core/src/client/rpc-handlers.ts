@@ -6,6 +6,7 @@ import {
 import { toggleHighlightsHidden } from '../features/highlighter/client/overlay/index'
 import { scrollToComponent, showCoverageHighlights, showBatchCoverageHighlights, clearCoverageHighlights } from '../features/coverage/client/coverage-actions'
 import { getHighlightActor } from '../features/highlighter/client/highlight-machine'
+import { registerRuntimeSnapshotHandler } from '../features/mcp/client/runtime-snapshot'
 import { syncHighlightsVisible } from './highlight-sync'
 import { setRegistryRpcCallWhenTrusted, rpcCallFn } from './registry-sync'
 
@@ -29,6 +30,8 @@ export function autoInitRpc() {
       if (!rpcHandlersRegistered && ctx.rpc.client) {
         rpcHandlersRegistered = true
         try {
+          registerRuntimeSnapshotHandler(ctx.rpc.client)
+
           ctx.rpc.client.register({
             name: 'component-highlighter:do-scroll-to-component',
             type: 'action',

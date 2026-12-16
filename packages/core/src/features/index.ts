@@ -3,6 +3,7 @@ import type { DevtoolsModule } from '../kernel/module'
 import { builtinModuleEntries } from './builtin-modules'
 import { coverageModule } from './coverage'
 import { highlighterModule } from './highlighter'
+import { mcpModule } from './mcp'
 import { navigationModule } from './navigation'
 import { notificationsModule } from './notifications'
 import { storyGenerationModule } from './story-generation'
@@ -17,6 +18,7 @@ const SERVER_MODULES = {
   'story-index': storyIndexModule,
   'storybook-process': storybookProcessModule,
   navigation: navigationModule,
+  mcp: mcpModule,
 } satisfies Record<(typeof builtinModuleEntries)[number]['name'], DevtoolsModule>
 
 /** Built-ins use the same order and UI contributions as the browser registry. */
