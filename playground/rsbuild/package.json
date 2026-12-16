@@ -12,16 +12,16 @@
   "devDependencies": {
     "@rsbuild/core": "^2.1.13",
     "@rsbuild/plugin-react": "^2.1.0",
-    "@storybook/addon-docs": "11.0.0-alpha.1",
+    "@storybook/addon-docs": "11.0.6",
     "@storybook/experimental-devtools": "workspace:*",
     "@storybook/experimental-devtools-react": "workspace:*",
-    "@storybook/react": "11.0.0-alpha.1",
+    "@storybook/react": "11.0.6",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "storybook": "11.0.0-alpha.1",
-    "storybook-react-rsbuild": "3.6.0",
+    "storybook": "11.0.6",
+    "storybook-react-rsbuild": "4.0.1",
     "typescript": "^5.9.3"
   }
 }

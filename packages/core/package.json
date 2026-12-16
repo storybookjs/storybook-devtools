@@ -63,7 +63,7 @@
   "peerDependencies": {
     "@rsbuild/core": ">=1.1.7",
     "@vitejs/devtools": ">=0.7.6",
-    "storybook": ">=10.6.0 || ^11.0.0-0"
+    "storybook": "^11.0.0"
   },
   "peerDependenciesMeta": {
     "@rsbuild/core": {
@@ -78,7 +78,7 @@
     "@vitest/browser-playwright": "^4.1.11",
     "@vitest/coverage-v8": "^4.1.11",
     "bumpp": "^10.3.2",
-    "storybook": "11.0.0-alpha.1",
+    "storybook": "11.0.6",
     "tsdown": "^0.18.1",
     "typescript": "^5.9.3",
     "vite": "^8.3.1",
