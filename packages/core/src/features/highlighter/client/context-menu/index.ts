@@ -8,7 +8,7 @@ import type { ComponentInstance } from '../../../../kernel/framework'
 import { UI_MARKER, isCurrentlyRecording } from '../../../story-generation/client/interaction-recorder'
 import { buildLLMPrompt } from '../html-preview'
 import { toBreadcrumbs, suggestStoryName } from '../format-utils'
-import { MENU_EYE_ICON as EYE_ICON, MENU_CODE_ICON as CODE_ICON, COPY_PROMPT_ICON, CLOSE_ICON } from '@storybook/experimental-devtools-ui'
+import { MENU_EYE_ICON as EYE_ICON, MENU_CODE_ICON as CODE_ICON, COPY_PROMPT_ICON, CLOSE_ICON, MENU_AGENT_ICON } from '@storybook/experimental-devtools-ui'
 import { buildCreateStorySection } from './create-story-section'
 import { buildPropertiesSection } from './properties-section'
 import { buildStoriesSection, type StoriesSectionCallbacks } from './stories-section'
@@ -30,6 +30,8 @@ export interface ContextMenuCallbacks {
   visitStory?: (relativeFilePath: string, storyName?: string) => void | Promise<void>
   /** Enables story previews. */
   previews?: Pick<StoriesSectionCallbacks, 'loadStories' | 'startStorybook'>
+  /** Present only when the host offers agents. */
+  askAgent?: () => void
 }
 
 export interface ContextMenuHandle {
@@ -206,6 +208,20 @@ export function createContextMenu(
 
   header.appendChild(actions)
   body.appendChild(header)
+
+  if (callbacks.askAgent) {
+    const { askAgent } = callbacks
+    const askAgentBtn = document.createElement('button')
+    askAgentBtn.className = 'ask-agent'
+    askAgentBtn.id = 'ask-agent-btn'
+    askAgentBtn.innerHTML = MENU_AGENT_ICON
+    askAgentBtn.append('Ask an agent')
+    askAgentBtn.addEventListener('click', () => {
+      askAgent()
+      callbacks.onClose()
+    })
+    body.appendChild(askAgentBtn)
+  }
 
   const { previews } = callbacks
   if (previews && storyInfo.hasStory) {

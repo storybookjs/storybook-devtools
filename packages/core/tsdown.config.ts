@@ -1,4 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'tsdown'
+
+const cssText = {
+  name: 'css-text',
+  load(id: string): string | undefined {
+    if (!id.endsWith('.css?raw')) return
+    return `export default ${JSON.stringify(readFileSync(id.slice(0, -4), 'utf8'))}`
+  },
+}
 
 export default defineConfig([
   {
@@ -14,6 +23,7 @@ export default defineConfig([
       'client/vite-devtools': 'src/client/vite-devtools.ts',
     },
     format: ['esm'],
+    plugins: [cssText],
     dts: true,
     noExternal: ['@storybook/experimental-devtools-ui'],
     external: [
@@ -40,6 +50,7 @@ export default defineConfig([
     // served directly by URL instead.
     entry: ['src/client/vite-devtools.ts'],
     format: ['esm'],
+    plugins: [cssText],
     platform: 'browser',
     dts: false,
     outDir: 'dist/client-bundled',

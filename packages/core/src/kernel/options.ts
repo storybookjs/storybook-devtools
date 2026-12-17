@@ -1,3 +1,6 @@
+import { resolveAgents } from '../features/agents/definitions'
+import { resolveAgentRegistry } from '../features/agents/registry'
+import type { AgentsOption, AgentSettingsOption } from '../features/agents/types'
 import type { FrameworkConfig } from './framework'
 import type { DevtoolsModule } from './module'
 import type { RuntimeMcpOptions } from '../features/mcp/types'
@@ -64,6 +67,31 @@ export interface ComponentHighlighterOptions {
    */
   mcp?: RuntimeMcpOptions | false
   /**
+   * Coding agents to chat with from the panel, over the Agent Client Protocol.
+   * They run on this machine and can edit the project.
+   *
+   * @example
+   * ```ts
+   * agents: true // every built-in agent
+   * agents: ['claude', { id: 'mine', name: 'My agent', command: 'my-agent', args: ['acp'] }]
+   * ```
+   * @default false
+   */
+  agents?: AgentsOption
+  /**
+   * Lets each person choose their own agents in the panel: turn yours off, or
+   * add others from the ACP registry. Added agents run on their machine.
+   * @default `true` when `agents` is `true`, otherwise `false`
+   */
+  agentSettings?: AgentSettingsOption
+  /**
+   * Lets agents read the page you have open: rendered components, their HTML,
+   * styles and props, and console errors. What they read goes to the agent's
+   * model provider.
+   * @default false
+   */
+  agentPageTools?: boolean
+  /**
    * Extra modules, registered after the built-in features.
    * @internal The module API is not stable yet.
    */
@@ -83,6 +111,9 @@ export function resolveHostOptions(options: ComponentHighlighterOptions) {
     writeStoryFiles: options.writeStoryFiles ?? true,
     storiesDir: options.storiesDir,
     hookInjection: options.hookInjection ?? 'html',
+    agents: resolveAgents(options.agents),
+    agentRegistry: resolveAgentRegistry(options.agents, options.agentSettings),
+    agentPageTools: options.agentPageTools ?? false,
   }
 }
 

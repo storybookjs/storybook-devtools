@@ -57,7 +57,8 @@ internal `modules` builder option. A module can declare:
   messages (`kernel/hub.ts`);
 - `hooks`, registered once per host on a `hookable` registry
   (`kernel/hooks.ts`). `story:written` fires after a story file is written;
-  the story-index module invalidates the index from it;
+  the story-index module invalidates the index from it. `host:close` fires when
+  the Vite or Rsbuild dev server closes; Next has no such event;
 - `ui.panelTabs`, with stable IDs, titles, icons, order and lazy `load` functions.
   Each one becomes an entry in the Storybook dock group (`kernel/dock-group.ts`).
   Each entry mounts into a pane with `PanelContext` and returns a cleanup that
@@ -241,8 +242,9 @@ them from postponing app sync.
 ### 5. DevTools panel
 
 `packages/core/src/panel/panel.ts` is served as the devframe's `clientAssets` SPA at
-`/__storybook-devtools/`. Four views: Storybook UI (embedded iframe), Component Details, Coverage
-(dashboard, bulk "Generate all"), and About (documentation and GitHub links).
+`/__storybook-devtools/`. Views: Storybook UI (embedded iframe), Component Details, Coverage
+(dashboard, bulk "Generate all"), Agent Chats and Agent Settings (only when the
+host offers them, through `PanelTab.available`), and About (documentation and GitHub links).
 The panel has no navigation of its own. Each view is an entry in the `storybook`
 dock group, and all entries share one iframe through `frameId`. The dock and the
 panel exchange `open` and `ready` messages (`shared/panel-docks.ts`), so links
@@ -255,6 +257,8 @@ the floating context menu. For a component with stories, that menu previews one
 story at a time and offers to start Storybook (`context-menu/stories-section.ts`). `devtoolsDockId` sets its ID. Component Details is
 registered with `visibility: 'false'`, so it has no menu entry; Coverage links
 to it for properties, story previews and docs.
+With `agents` enabled, the context menu also offers "Ask an agent", which turns the
+inspector off and opens the chat box beside the component.
 The details header labels its editor action "Open component in editor";
 its menu only includes the separate story-editor action when available. Story
 navigation uses the Storybook channel API
@@ -541,6 +545,66 @@ config load. Modules shared with the browser bundles
 `storybook/internal/csf/csf-utils` chunk, which `createRequire` cannot
 replace there.
 
+### 8. Agent chat
+
+`packages/core/src/features/agents/` is an Agent Client Protocol (ACP) client,
+off unless the `agents` option is set. `definitions.ts` resolves that option
+into the agents the host may launch. `service.ts` owns the chats of one devframe
+context, `session.ts` drives one chat's ACP session, `agent-process.ts` spawns
+the process over stdio, and `transcript.ts` folds streamed updates into entries.
+
+- The server owns every chat. It publishes copies to the `agent-chats` shared
+  state and never reads them back, so a browser cannot forge an approval.
+- The browser names an agent by ID. `get-config` returns only IDs and names;
+  commands and environment never leave the server.
+- Agent Settings (`panel/settings-tab.ts`) exists when `agentSettings` resolves to a
+  registry URL (`registry.ts`). Choices live in local storage (`view/choices.ts`),
+  which the page and the panel share. The browser still sends only an ID and a
+  version: the server looks up the launch recipe, accepts only pinned `npx` and
+  `uvx` packages, and rejects anything a Windows shell could interpret.
+- Each chat has its own process. Closing the chat, `host:close` or process exit
+  kills it. On Next, only closing the chat or process exit does.
+- Shared state is re-sent in full on each change, so publishing is throttled and
+  tool output and diffs are truncated. Commands awaiting approval never are.
+- No `fs` or `terminal` client capability is advertised: agents use their own
+  tools and ask through `session/request_permission`. The chat forwards the
+  agent's own options and grants nothing itself.
+- `agent-send-message` takes a component's instance ID, name and source. The
+  server adds its story file and serialized props to the prompt. A remount after
+  an edit changes the ID; the message then goes without props.
+- The first message may be sent while the agent starts; the session holds it.
+  It also carries the Storybook workflow (`storybook-skills.ts`), which points at
+  the skills served by `storybook skills` through the project's package manager.
+  It is left out without a Storybook config or before Storybook 11.0.0.
+- Chats start on the page: "Ask an agent" in the component menu opens
+  `client/agent-box.ts` beside that component, in a shadow root. Its crosshair
+  button moves it to another component: `client/pick.ts` takes the next highlight
+  click before it selects anything. `client/inspecting.ts` keeps the overlay on
+  while either a pick or Component Details needs it.
+- The Agent Chats tab lists existing chats and opens one to read, reply with text,
+  approve or close. It starts none and attaches nothing.
+- The box and the tab share `view/` (chat controller, composer, transcript, banner
+  and their CSS). The box follows the latest chat and shows only its last turn.
+  "Open full chat" calls `open-agent-chat`, which stores the chat in
+  `agent-chat-request` and opens the tab. The panel consumes it.
+- Agent text is rendered as DOM nodes (`view/markdown.ts`), never as HTML.
+- The server questions the page through `page/query.ts`: it broadcasts
+  `do-query-page`, and the first page to call `page-reply` answers. Hidden tabs
+  wait, so the visible one wins. The question repeats until then, because a page
+  reloading after an edit misses broadcasts.
+- `agentPageTools` starts `page/mcp-server.ts`, an MCP server for the read-only
+  tools in `page/tools.ts`, and hands it to each session. It is separate from
+  the runtime MCP (`features/mcp/`), which serves any local agent and does not
+  read HTML, styles or errors.
+  It listens on loopback behind a random token and refuses browser origins.
+- The page registers the same tools through WebMCP (`client/page-tools.ts`).
+  `client/page-errors.ts` wraps `console` only while the option is on.
+- `client/screenshot.ts` captures its own tab and waits for a marker in the video
+  before cropping the page and the close-up from it. The browser needs a recent
+  click. The box keeps the tab shared until it closes; a declined share is
+  remembered in session storage. Chats never store the images, as they are
+  re-broadcast on every change.
+
 ## Bundler hosts
 
 | Host | Entry file | Instrumentation mount | Hook delivery | Dock/panel serving |
@@ -633,7 +697,7 @@ its feature module's `rpc` array. Functions declare bare names; the
 
 | RPC function | Type | Purpose |
 |---------------|------|---------|
-| `get-config` | query | Panel bootstrap: `{ storybookUrl, cwd }` |
+| `get-config` | query | Panel bootstrap: `{ storybookUrl, cwd, storybookDocsUrl, agents, agentSettings, agentPageTools }` |
 | `storybook-status` | query | Whether the Storybook dev server is responding; carries `startFailure` if the last start died |
 | `storybook-index` | query | Proxy of Storybook's `index.json`; returns an empty index when Storybook isn't reachable, since the panel navigates by story id and only Storybook's own index supplies those |
 | `start-storybook` | action | Start Storybook as an interactive PTY session via `ctx.terminals` |
@@ -651,6 +715,16 @@ its feature module's `rpc` array. Functions declare bare names; the
 | `select-component` | action | Client/overlay selects a component in the panel |
 | `visit-story` | action | Tell the panel to navigate to a story |
 | `create-stories` | action | Bulk creation with one summary notification and a `story-created` broadcast per write |
+| `agent-create-chat` | action | Launch an agent by ID, at `version` for registry agents; returns `{ chatId }` |
+| `agent-registry` | query | Agents people can add from the registry |
+| `agent-close-chat` | action | Stop a chat's agent and remove the chat |
+| `agent-send-message` | action | Start a turn; resolves before the agent replies |
+| `agent-cancel` | action | Stop the running turn |
+| `agent-respond-permission` | action | Answer an open permission request with one of its options |
+| `agent-authenticate` | action | Start one of the agent's sign-in methods |
+| `open-agent-chat` | action | Open the Agent Chats tab on a chat |
+| `agent-set-option` | action | Change a session option such as the model |
+| `page-reply` | action | A page's answer to `do-query-page` |
 | `notify` | action | Show a toast notification via DevTools logs |
 | `highlight-target` | action | Debug-log the current highlight target |
 | `toggle-overlay` | action | Debug-log an overlay toggle |
@@ -722,6 +796,7 @@ their hub, so this plugin's installation is the only one there.
 | `packages/core/src/features/story-index/` | Story index service and Storybook project resolution |
 | `packages/core/src/features/storybook-process/` | Storybook launch, process lifecycle, Storybook tab |
 | `packages/core/src/features/notifications/` | Notification abstraction (DevTools Logs API + console fallback) |
+| `packages/core/src/features/agents/` | ACP client, agent processes, Agent Chats and Agent Settings tabs |
 | `packages/core/src/features/navigation/` | Panel config, tab navigation, docs URL and command |
 | `packages/core/src/features/mcp/` | Runtime MCP: read-only tools, fetch handler, Connect middleware, client snapshot query |
 | `packages/core/src/panel/` | Panel shell: tab lifecycle in `tabs.ts`, shared services in `context.ts`, `state.ts` and `rpc.ts` |
@@ -789,6 +864,8 @@ function, the server broadcasts, a client-registered handler acts on the DOM.
 | `highlight-active` | `boolean` | Whether highlight mode is on |
 | `highlights-visible` | `boolean` | Whether the selected component's persistent highlight is shown; the client owns it, the panel mirrors it for the Show/Hide highlights label |
 | `selected-component` | `SerializedRegistryInstance \| null` | Currently selected component |
+| `agent-chats` | `{ chats: AgentChat[] }` | Agent conversations, written only by the server |
+| `agent-chat-request` | `{ chatId: string \| null }` | Chat the page asked to open, consumed by the Agent Chats tab |
 | `highlighter-tab-active` | `boolean` | Whether Component Details is open; written by the panel, cleared by the dock script on close; drives whether client clicks open the panel or the context menu |
 
 ## DevTools commands (Mod+K palette)
@@ -924,6 +1001,9 @@ pnpm exec playwright test -g "storybook panel render"
 
 # Runtime MCP (all six hosts)
 pnpm exec playwright test -g "Runtime MCP"
+
+# Agent Chats tab against a scripted ACP process (all six hosts)
+pnpm exec playwright test -g "agent chat"
 
 # Listeners-ready registry replay (late-loading listeners recovery, all playgrounds)
 pnpm exec playwright test -g "listeners-ready registry replay"

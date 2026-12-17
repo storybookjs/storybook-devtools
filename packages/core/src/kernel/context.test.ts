@@ -23,6 +23,7 @@ it('launches into the calling hub when Nuxt installs the plugin in two contexts'
     framework: fixtureFramework, modules: builtinModules, storybookUrl: 'http://localhost:6006', logDebug: () => {},
     storybookFramework: Promise.resolve('@storybook/react-vite'),
     storyIndexService: {},
+    agents: [],
     state: { storybookSession: null, storybookStartFailure: null, transformedComponents: new Map() },
   } as unknown as CreateStorybookDevframeDeps
   for (const hub of [first, second]) {

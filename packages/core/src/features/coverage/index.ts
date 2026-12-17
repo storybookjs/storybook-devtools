@@ -1,7 +1,7 @@
 import { defineCommand } from '@devframes/hub'
 import { defineDevtoolsModule } from '../../kernel/module'
 import type { SerializedRegistryInstance } from '../../shared/registry'
-import { openPanelTab } from '../navigation'
+import { openPanelTab } from '../navigation/open-panel-tab'
 import type { ComponentStoryData } from '../story-generation/rpc/create-story'
 import { collectCoverage } from './dashboard'
 import { getCoverage } from './rpc/get-coverage'

@@ -6,7 +6,7 @@ import type {
   DevframeViewIframe,
 } from '@devframes/hub'
 import { CROSSHAIR_ICON } from '@storybook/experimental-devtools-ui'
-import type { ModuleUi, PanelTab } from '../panel/context'
+import type { ModuleUi, PanelHost, PanelTab } from '../panel/context'
 import {
   PANEL_DOCK_ID,
   PANEL_HOME_TAB,
@@ -20,7 +20,7 @@ export interface DockClientScript {
   importName?: string
 }
 
-export interface StorybookDocksOptions {
+export interface StorybookDocksOptions extends PanelHost {
   modules: readonly DevtoolsModule[]
   /** Dock ID of the component inspector. */
   inspectorDockId: string
@@ -46,7 +46,7 @@ export const PANEL_DOCK = {
  */
 export function registerStorybookDocks(
   ctx: DevframeHubContext,
-  { modules, inspectorDockId, clientScript }: StorybookDocksOptions,
+  { modules, inspectorDockId, clientScript, ...host }: StorybookDocksOptions,
 ): void {
   const group: DevframeViewGroup = {
     type: 'group',
@@ -71,8 +71,8 @@ export function registerStorybookDocks(
   if (!home) return
   ctx.docks.update({ ...home, clientScript })
   const tabs = modules.flatMap(({ ui }: { ui?: ModuleUi }): readonly PanelTab[] => ui?.panelTabs ?? [])
-  for (const { id, title, icon, order, hidden } of tabs) {
-    if (id === PANEL_HOME_TAB) continue
+  for (const { id, title, icon, order, hidden, available } of tabs) {
+    if (id === PANEL_HOME_TAB || available?.(host) === false) continue
     const dock: DevframeViewIframe = {
       type: 'iframe',
       id: `${PANEL_DOCK_ID}:${id}`,

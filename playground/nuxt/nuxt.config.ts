@@ -7,6 +7,7 @@ import storybookDevtoolsNuxt, {
   getNuxtViteDevToolsInjectionScript,
   viteDevToolsBridgeModule,
 } from '../../packages/nuxt/src/index'
+import { playgroundAgents, playgroundAgentSettings } from '../agents'
 
 const r = (filepath: string) =>
   fileURLToPath(new URL(filepath, import.meta.url))
@@ -53,6 +54,9 @@ export default defineNuxtConfig({
         ? null
         : storybookDevtoolsNuxt({
             storybookUrl: process.env.STORYBOOK_E2E_URL || 'http://localhost:6006',
+            agents: playgroundAgents,
+            agentSettings: playgroundAgentSettings,
+            agentPageTools: true,
             debugMode: false,
           }),
     ].filter(Boolean),

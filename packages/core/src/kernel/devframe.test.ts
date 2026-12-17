@@ -27,6 +27,7 @@ describe('devframe open service', () => {
     const definition = createStorybookDevframe({
       framework: fixtureFramework,
       modules: builtinModules,
+      agents: [],
       state: { transformedComponents: new Map() },
     } as unknown as CreateStorybookDevframeDeps)
     const register = vi.spyOn(ctx.rpc, 'register')

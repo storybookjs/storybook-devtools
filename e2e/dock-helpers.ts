@@ -4,6 +4,8 @@ export type StorybookDockEntry =
   | 'Storybook UI'
   | 'Component Inspector'
   | 'Coverage'
+  | 'Agent Chats'
+  | 'Agent Settings'
   | 'About'
 
 const DOCK = 'devframes-dock-embedded'
@@ -32,6 +34,15 @@ export async function openDockEntry(page: Page, name: StorybookDockEntry): Promi
 /** Switches to another entry while one is open. */
 export async function switchDockEntry(page: Page, name: StorybookDockEntry): Promise<void> {
   await page.locator(DOCK).getByRole('button', { name, exact: true }).first().dispatchEvent('click')
+}
+
+/** Closes the open entry and waits until the browser would not restore it. */
+export async function closeDockEntry(page: Page): Promise<void> {
+  await storybookDock(page).dispatchEvent('click')
+  await page.waitForFunction(() => {
+    const { selectedDockId, groupLastChildIds } = JSON.parse(sessionStorage.getItem('devframes-dock-session') ?? '{}')
+    return !selectedDockId && !groupLastChildIds?.storybook
+  })
 }
 
 export function selectedDock(page: Page): Promise<string | null> {

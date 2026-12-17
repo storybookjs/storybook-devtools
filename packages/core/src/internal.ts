@@ -39,6 +39,11 @@ export {
 export { builtinModules, resolveModules } from './features'
 export type { ModuleUi, PanelContext, PanelEvent, PanelTab } from './panel/context'
 
+// Agents
+export { resolveAgents } from './features/agents/definitions'
+export { resolveAgentRegistry } from './features/agents/registry'
+export type { AgentDefinition, AgentsOption, AgentSettingsOption } from './features/agents/types'
+
 // Building a host
 export {
   createHostState,

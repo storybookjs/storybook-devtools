@@ -5,3 +5,5 @@
 @import './coverage/panel/coverage-list.css';
 @import './highlighter/panel/highlighter-tab.css';
 @import './highlighter/panel/stories.css';
+@import './agents/panel/agents-tab.css';
+@import './agents/panel/settings-tab.css';

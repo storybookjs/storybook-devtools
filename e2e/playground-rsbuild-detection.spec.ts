@@ -6,6 +6,7 @@ import { registerHighlightPanelStateSuite } from './common-highlight-panel-state
 import { registerLivePropEditSuite } from './common-live-prop-edit-suite'
 import { registerListenersReplaySuite } from './common-listeners-replay-suite'
 import { registerPanelRenderSuite } from './common-panel-render-suite'
+import { registerAgentChatSuite } from './common-agent-chat-suite'
 
 registerReactDetectionSuite(test as any, {
   suiteTitle: 'Rsbuild playground detection coverage',
@@ -19,5 +20,6 @@ registerHighlightPanelStateSuite(test as any)
 registerLivePropEditSuite(test as any)
 registerListenersReplaySuite(test as any)
 registerPanelRenderSuite(test as any, expect as any, { componentName: 'TaskCard' })
+registerAgentChatSuite(test, expect)
 
 registerMcpSuite()

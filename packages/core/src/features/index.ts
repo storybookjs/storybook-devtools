@@ -1,5 +1,6 @@
 import type { RpcDefinitionsToFunctionsWithNamespace } from 'devframe/rpc'
 import type { DevtoolsModule } from '../kernel/module'
+import { agentsModule } from './agents'
 import { builtinModuleEntries } from './builtin-modules'
 import { coverageModule } from './coverage'
 import { highlighterModule } from './highlighter'
@@ -17,6 +18,7 @@ const SERVER_MODULES = {
   'story-generation': storyGenerationModule,
   'story-index': storyIndexModule,
   'storybook-process': storybookProcessModule,
+  agents: agentsModule,
   navigation: navigationModule,
   mcp: mcpModule,
 } satisfies Record<(typeof builtinModuleEntries)[number]['name'], DevtoolsModule>
@@ -40,6 +42,7 @@ type BuiltinRpc = [
   ...typeof storyGenerationModule.rpc,
   ...typeof storyIndexModule.rpc,
   ...typeof storybookProcessModule.rpc,
+  ...typeof agentsModule.rpc,
   ...typeof navigationModule.rpc,
 ]
 

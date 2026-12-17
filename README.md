@@ -10,6 +10,7 @@ Dev-server devtools for visual component highlighting and automatic Storybook st
 - Record interactions and generate Storybook play functions.
 - Preview stories and docs in the DevTools panel.
 - Find components without stories and generate stories in bulk.
+- Chat with a coding agent about the selected component and let it edit your code.
 
 ## Installation
 
@@ -284,6 +285,96 @@ Coverage uses your Storybook index, including custom titles and stories outside
 the component's directory. If the index is unavailable, it looks for
 `<ComponentName>.stories.*` files.
 
+### Chat with an agent
+
+Ask a coding agent to change a component you clicked. Agents connect through the
+[Agent Client Protocol](https://agentclientprotocol.com) (ACP). It is off by
+default; turn it on with the `agents` option of your builder plugin:
+
+```typescript
+storybookDevtools({
+  framework: reactFramework(),
+  // Every built-in agent: Claude, Codex, Gemini and GitHub Copilot
+  agents: true,
+})
+```
+
+Pass a list to choose agents or add any other ACP agent:
+
+```typescript
+agents: [
+  'claude',
+  { id: 'opencode', name: 'OpenCode', command: 'opencode', args: ['acp'], env: {} },
+]
+```
+
+Turn on **Component Inspector**, click a component in your app, and choose
+**Ask an agent** in its menu. Then describe the change in the box that opens
+beside the component. Your message carries the component's source file, story
+file and current props. The box shows the agent's latest reply and anything that
+needs your approval. A new box continues the latest chat; use + to start
+another one.
+
+Two screenshots are attached as well: the visible page with the component
+outlined, and a close-up. The browser asks you to share the tab the first time,
+and sharing stops when you close the box. Remove either picture with its ×
+before sending. If you decline, you are not asked again in that tab; the camera
+button takes screenshots whenever you want them. It is hidden for agents that
+cannot see images.
+
+**Agent Chats** in the Storybook menu lists your chats, with the ones that are
+working or need approval marked. Open one to read the whole conversation, reply,
+or close it. **Open full chat** in the box goes straight there.
+
+#### Choose your agents
+
+**Agent Settings** in the Storybook menu is where each person picks the agents
+they want to chat with. Turn the project's agents on or off, or add others from
+the [ACP registry](https://agentclientprotocol.com). Choices are saved in the
+browser's local storage, so each dev server address has its own.
+
+- An added agent keeps the version it had when you added it, until you update it.
+- The registry lists agents that start through `npx` or `uvx`. Agents that need a
+  download can be set up in the `agents` option, as can your own commands.
+
+Settings are on with `agents: true`. A list offers exactly those agents, unless
+you also set `agentSettings: true`. To use another registry, such as a company
+mirror, set `agentSettings: { registry: 'https://…/registry.json' }`.
+
+#### Let agents look at the page
+
+With `agentPageTools: true`, agents can read the page you have open, so they can
+check how their own edits render:
+
+- `list_components`: the rendered components, with source file, position and size
+- `inspect_component`: a component's HTML, computed styles, size and props
+- `get_page_errors`: console errors and warnings, uncaught exceptions, and the build error overlay
+
+The tools are read-only. They are served over MCP, to agents started from the
+panel only, and registered as [WebMCP](https://github.com/webmachinelearning/webmcp)
+tools for browsers that support it.
+
+Edits the agent makes reach your app through hot reload. When the agent asks
+for permission, the chat shows the command or diff with the agent's own choices.
+
+With Storybook 11, every chat also tells the agent to follow your Storybook's
+own skills (`storybook skills`): look up existing components, write stories for
+what it changes, test them when the Vitest addon is installed, and offer a
+review. The skills do not have to be installed in your repository.
+
+- Built-in agents run through `npx` at a pinned version, downloaded the first time you start one. They use your existing login or offer their own sign-in.
+- Each chat has its own agent process, working from the app's root directory. Closing the chat or the dev server stops it. Reloading the page keeps the chat; restarting the dev server does not.
+- Which actions need permission is up to the agent and its mode. Model and mode selectors appear when the agent provides them.
+
+> **Security:** agents run on your machine with your permissions. Anyone who can
+> reach the DevTools can drive them, so keep DevTools authorization on
+> (`clientAuth` / `auth`) when you enable `agents`. Only agent names are sent to
+> the browser; commands and environment variables stay on the server. With Agent
+> Settings on, anyone who can reach the DevTools can start any agent the registry
+> lists; set `agentSettings: false` to allow only yours.
+> Screenshots, and whatever agents read through `agentPageTools`, go to the
+> agent's model provider.
+
 ## Configuration
 
 Builder options (`storybookDevtools()`, `storybookDevtoolsRsbuild()`, and the
@@ -294,6 +385,9 @@ Nuxt and Next integrations):
 | `framework` | Required on Vite and Rsbuild | The framework integration, e.g. `react()` or `vue()` |
 | `include` | React: `**/*.{tsx,jsx}`; Vue/Nuxt: `**/*.vue` | File patterns to instrument |
 | `exclude` | Dependencies, build output, declarations, and story files | File patterns to skip |
+| `agents` | `false` | Coding agents to chat with; see [Chat with an agent](#chat-with-an-agent) |
+| `agentSettings` | `true` when `agents` is `true` | Let each person choose their agents; see [Choose your agents](#choose-your-agents) |
+| `agentPageTools` | `false` | Let those agents read the open page; see [Let agents look at the page](#let-agents-look-at-the-page) |
 | `storiesDir` | Alongside the component | Subdirectory for generated stories |
 | `debugMode` | `false` | Enable debug logging |
 | `force` | `false` | Enable instrumentation in production builds |

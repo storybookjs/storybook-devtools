@@ -99,6 +99,15 @@ export function storybookPeerProblem(
   return null
 }
 
+/** Version of the resolved `storybook` peer, or `undefined` without one. */
+export function installedStorybookVersion(): string | undefined {
+  try {
+    return (require('storybook/package.json') as { version?: string }).version
+  } catch {
+    return undefined
+  }
+}
+
 let checked = false
 
 /**
@@ -113,14 +122,8 @@ export function assertStorybookPeer(): void {
       'utf-8',
     ),
   ) as OwnPackageJson
-  let version: string | undefined
-  try {
-    version = (require('storybook/package.json') as { version?: string }).version
-  } catch {
-    version = undefined
-  }
   const problem = storybookPeerProblem(
-    version,
+    installedStorybookVersion(),
     own.peerDependencies?.['storybook'],
     own.name,
   )

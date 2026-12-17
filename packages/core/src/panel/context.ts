@@ -1,9 +1,17 @@
 import type { DevframeRpcClientFunctions } from 'devframe'
 import type { DevframeRpcClient } from 'devframe/client'
+import type { AgentSummary } from '../features/agents/types'
 import type { RegistryInstance } from './types'
 
 /** Events emitted by the panel's shared services. */
 export type PanelEvent = 'ready' | 'selection' | 'registry' | 'visibility' | 'tab'
+
+/** What decides whether a tab exists. */
+export interface PanelHost {
+  agents: readonly AgentSummary[]
+  /** Whether people can choose their own agents. */
+  agentSettings: boolean
+}
 
 /** Services available to a mounted tab. */
 export interface PanelContext {
@@ -23,6 +31,10 @@ export interface PanelContext {
   readonly storybookUrl: string
   /** Framework documentation URL. */
   readonly storybookDocsUrl: string
+  /** Agents the dev server offers, available after ready. */
+  readonly agents: readonly AgentSummary[]
+  /** Whether people can choose their own agents, available after ready. */
+  readonly agentSettings: boolean
   /** Calls a server method. */
   rpcCall(method: string, ...args: unknown[]): Promise<unknown>
   /** Opens a registered tab. */
@@ -47,6 +59,8 @@ export interface PanelTab {
   order: number
   /** Leaves the tab out of the dock group; other views link to it. */
   hidden?: boolean
+  /** Whether the host offers this tab. Always offered if omitted. */
+  available?: (host: PanelHost) => boolean
   /** Loads the tab's DOM lifecycle. */
   load: () => Promise<{ mount(el: HTMLElement, panel: PanelContext): () => void }>
 }

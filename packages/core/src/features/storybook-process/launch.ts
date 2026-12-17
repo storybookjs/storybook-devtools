@@ -23,11 +23,6 @@ function splitCommand(full: string): { command: string; args: string[] } {
   return { command, args }
 }
 
-const NPX_FALLBACK = (port: string): { command: string; args: string[] } => ({
-  command: 'npx',
-  args: ['storybook', 'dev', '-p', port],
-})
-
 /**
  * Detects the project's package manager and asks its `JsPackageManager`
  * instance for the command that runs a local binary (`getPackageCommand`),
@@ -36,13 +31,14 @@ const NPX_FALLBACK = (port: string): { command: string; args: string[] } => ({
  * maintain. Falls back to `npx` when detection throws — e.g. no lockfile and
  * no package manager on PATH.
  */
-export async function resolveStorybookDevCommand({
+export async function resolveStorybookCommand({
   cwd,
-  port,
+  args,
   logDebug,
 }: {
   cwd: string
-  port: string
+  /** Arguments after `storybook`, e.g. `['dev', '-p', '6006']`. */
+  args: string[]
   logDebug: (...args: unknown[]) => void
 }): Promise<{ command: string; args: string[] }> {
   try {
@@ -50,13 +46,22 @@ export async function resolveStorybookDevCommand({
       /* webpackIgnore: true */ 'storybook/internal/common'
     )
     const packageManager = JsPackageManagerFactory.getPackageManager({}, cwd)
-    const full = packageManager.getPackageCommand(['storybook', 'dev', '-p', port])
+    const full = packageManager.getPackageCommand(['storybook', ...args])
     return splitCommand(full)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     logDebug(`Package manager detection failed, falling back to npx: ${msg}`)
-    return NPX_FALLBACK(port)
+    return { command: 'npx', args: ['storybook', ...args] }
   }
+}
+
+/** The command that starts Storybook's dev server on `port`. */
+export function resolveStorybookDevCommand({ port, ...options }: {
+  cwd: string
+  port: string
+  logDebug: (...args: unknown[]) => void
+}): Promise<{ command: string; args: string[] }> {
+  return resolveStorybookCommand({ ...options, args: ['dev', '-p', port] })
 }
 
 /**

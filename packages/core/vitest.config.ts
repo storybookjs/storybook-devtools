@@ -7,7 +7,9 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        optimizeDeps: { include: ['storybook/internal/csf/csf-utils'] },
+        optimizeDeps: { include: [
+          'storybook/internal/csf/csf-utils', 'xstate', '@medv/finder', '@testing-library/dom', 'dom-accessibility-api',
+        ] },
         test: {
           name: 'browser',
           include: ['src/**/*.browser.test.ts'],

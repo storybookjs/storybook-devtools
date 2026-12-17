@@ -18,6 +18,7 @@ export type {
   FrameworkDetector,
   FrameworkConfig,
 } from './kernel/framework'
+export type { AgentDefinition, AgentsOption, BuiltinAgentId } from './features/agents/types'
 export { generateStoryName } from './features/story-generation/story-generator'
 export type {
   SerializedProps,

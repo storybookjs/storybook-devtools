@@ -1,4 +1,5 @@
 import type { ModuleUi } from '../panel/context'
+import { agentsUi } from './agents/ui'
 import { coverageUi } from './coverage/ui'
 import { highlighterUi } from './highlighter/ui'
 import { navigationUi } from './navigation/ui'
@@ -12,6 +13,7 @@ export const builtinModuleEntries = [
   { name: 'story-generation' },
   { name: 'story-index' },
   { name: 'storybook-process', ui: storybookProcessUi },
+  { name: 'agents', ui: agentsUi },
   { name: 'navigation', ui: navigationUi },
   { name: 'mcp' },
 ] as const satisfies readonly { name: string; ui?: ModuleUi }[]

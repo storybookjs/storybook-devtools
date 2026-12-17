@@ -15,8 +15,10 @@ import {
 } from '../features/highlighter/client/overlay/index'
 import { setRegistryRef, scrollToComponent } from '../features/coverage/client/coverage-actions'
 import { warn } from './logger'
+import { resumePageErrors } from '../features/agents/client/page-errors'
 import { installNotificationStyles } from '../features/notifications/client/styles'
 import { createHighlightActor, isOverlayActive, isClickThrough, type HighlightEvent } from '../features/highlighter/client/highlight-machine'
+import { leaveInspector } from './inspecting'
 import { autoInitRpc } from './rpc-handlers'
 import { componentRegistry, scheduleRegistryPush, pendingDiff, serializeInstance } from './registry-sync'
 import { syncHighlightsVisible, handleHighlightClick, notifyClickThrough, syncHighlighterTabActive, syncHighlightState } from './highlight-sync'
@@ -47,6 +49,7 @@ function initialize() {
   }
 
   window.__componentHighlighterInitialized = true
+  resumePageErrors()
 
   setComponentRegistry(componentRegistry)
   setRegistryRef(componentRegistry)
@@ -104,18 +107,7 @@ function initialize() {
     notifyClickThrough: () => {
       notifyClickThrough(isClickThrough(actor))
     },
-    deactivateDock: () => {
-      const deactivate = (
-        window as unknown as {
-          __componentHighlighterDeactivateDock?: () => void
-        }
-      ).__componentHighlighterDeactivateDock
-      if (typeof deactivate === 'function') {
-        deactivate()
-      } else {
-        actor.send({ type: 'DOCK_DEACTIVATE' })
-      }
-    },
+    deactivateDock: leaveInspector,
     suspendForRecording: () => {
       removeOverlayDOM()
       document.body.style.cursor = ''
