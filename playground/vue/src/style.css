@@ -233,22 +233,10 @@ body {
   background: var(--color-success);
 }
 
-.task-card-due,
-.task-card-assignee {
+.task-card-due {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-}
-
-.task-card-icon {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  fill: currentColor;
-}
-
-.task-card-actions {
-  margin-top: 0.75rem;
 }
 
 .task-card-status {
