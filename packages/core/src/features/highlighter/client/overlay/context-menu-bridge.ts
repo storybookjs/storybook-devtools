@@ -6,6 +6,7 @@ import { createContextMenu } from '../context-menu/index'
 import type { HighlightEvent } from '../highlight-machine'
 import { pickStoryId } from '../../../../shared/story-matching'
 import { overlayState } from './state'
+import { loadStoryPreviews, startStorybook } from './story-previews'
 import { emitCreateStory } from './story-events'
 import { isOpenInEditorAvailable, openInEditor } from './editor'
 import { checkStoryFile } from './story-status'
@@ -116,7 +117,8 @@ export async function showContextMenu(
       h?.destroy()
       onMenuClosed()
     },
-    async visitStory(relativeFilePath: string) {
+    previews: { loadStories: () => loadStoryPreviews(instance), startStorybook },
+    async visitStory(relativeFilePath: string, storyName?: string) {
       // Don't open a dock here. `visit-story` broadcasts `do-visit-story` to
       // every surface: each panel navigates its own Storybook iframe, and the
       // surface currently driving (see active-surface routing) opens/switches
@@ -127,6 +129,7 @@ export async function showContextMenu(
         if (rpcCtx?.rpc?.call) {
           await rpcCtx.rpc.call('component-highlighter:visit-story', {
             relativeFilePath,
+            ...(storyName ? { preferredStoryName: storyName } : {}),
           })
           return
         }

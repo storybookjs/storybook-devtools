@@ -31,7 +31,7 @@ MCP story tests use isolated Vitest browser projects on React, Vue and Nuxt.
 The rendered-page component-tree tool is React-only initially, covering React
 18/19 on Vite, Rsbuild and Next. Vue/Nuxt report unsupported rather than an empty tree.
 See [runtime MCP setup and limits](./RUNTIME_MCP.md).
-The shared browser suite exercises first-click highlighter activation and
+The shared browser suite exercises first-click inspector activation and
 repeated close/reopen through the actual dock on all six playgrounds. A separate
 serial suite launches Storybook and verifies generated stories and previews on
 five hosts; React 18 intentionally tests the missing-config failure path.

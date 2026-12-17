@@ -1,16 +1,14 @@
-import type { ModuleUi, PanelContext } from './context'
+import type { ModuleUi, PanelContext, PanelTab } from './context'
 
-/** Controls the rail and the active tab lifecycle. */
+/** Controls the active tab lifecycle. */
 export interface PanelTabs {
-  /** The first tab in rail order. */
-  firstId: string | undefined
-  /** Opens a contribution by ID. */
-  openTab(id: string): Promise<void>
+  /** Opens a contribution by ID. Resolves to whether it exists. */
+  openTab(id: string): Promise<boolean>
   /** Cleans up the active contribution. */
   dispose(): void
 }
 
-/** Renders tab contributions and mounts only the active one. */
+/** Mounts only the active tab; the Storybook dock group chooses it. */
 export function createPanelTabs(
   app: HTMLElement,
   modules: readonly { name: string; ui?: ModuleUi }[],
@@ -18,75 +16,52 @@ export function createPanelTabs(
   onChange: (id: string) => void = () => {},
 ): PanelTabs {
   const tabs = modules.flatMap(module => module.ui?.panelTabs ?? [])
-    .sort((a, b) => a.order - b.order)
-  const rail = document.createElement('div')
-  rail.className = 'rail'
-  const content = document.createElement('div')
-  content.className = 'tab-content'
-  const views = new Map<string, { button: HTMLButtonElement; pane: HTMLElement }>()
+  const panes = new Map<string, HTMLElement>()
   let active: string | undefined
   let cleanup: (() => void) | undefined
   let pending: Promise<void> | undefined
   let version = 0
 
+  app.className = 'tab-content'
   for (const tab of tabs) {
-    if (tab.end) {
-      const spacer = document.createElement('div')
-      spacer.className = 'rail-spacer'
-      rail.append(spacer)
-    }
-    const button = document.createElement('button')
-    button.className = 'rail-btn'
-    button.dataset['tab'] = tab.id
-    if (tab.buttonId) button.id = tab.buttonId
-    button.title = tab.title
-    button.innerHTML = tab.icon
-    button.addEventListener('click', () => { void openTab(tab.id) })
-    rail.append(button)
-
     const pane = document.createElement('div')
     pane.className = 'tab-pane'
     pane.id = `pane-${tab.id}`
-    content.append(pane)
-    views.set(tab.id, { button, pane })
+    app.append(pane)
+    panes.set(tab.id, pane)
   }
-  app.style.display = 'flex'
-  app.style.flexDirection = 'row'
-  app.style.height = '100%'
-  app.append(rail, content)
 
   return {
-    firstId: tabs[0]?.id,
-    openTab,
+    async openTab(id) {
+      const tab = tabs.find(tab => tab.id === id)
+      if (!tab) return false
+      if (id !== active) pending = show(tab)
+      await pending
+      return true
+    },
     dispose() {
       version++
       cleanup?.()
       cleanup = undefined
       active = undefined
-      pending = undefined
+      app.replaceChildren()
     },
   }
 
-  async function openTab(id: string): Promise<void> {
-    const tab = tabs.find(tab => tab.id === id)
-    if (!tab) return
-    if (id === active) return pending
+  async function show(tab: PanelTab): Promise<void> {
     const request = ++version
     cleanup?.()
     cleanup = undefined
-    active = id
-    for (const [viewId, { button, pane }] of views) {
-      button.classList.toggle('active', viewId === id)
-      pane.classList.toggle('active', viewId === id)
-    }
-    onChange(id)
-    pending = tab.load().then(({ mount }) => {
-      if (request === version) cleanup = mount(views.get(id)!.pane, panel)
-    }).catch(error => {
+    active = tab.id
+    for (const [id, pane] of panes) pane.classList.toggle('active', id === tab.id)
+    onChange(tab.id)
+    try {
+      const { mount } = await tab.load()
+      if (request === version) cleanup = mount(panes.get(tab.id)!, panel)
+    } catch (error) {
       if (request !== version) return
       active = undefined
-      console.error(`Could not mount panel tab "${id}"`, error)
-    })
-    return pending
+      console.error(`Could not mount panel tab "${tab.id}"`, error)
+    }
   }
 }

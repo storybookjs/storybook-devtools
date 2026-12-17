@@ -29,7 +29,6 @@ export {
 export {
   defineDevtoolsModule,
   type DevtoolsModule,
-  type DockClientScript,
   type HubSetupContext,
 } from './kernel/module'
 export {
@@ -54,6 +53,7 @@ export {
   type StorybookDevtoolsOptions,
 } from './kernel/options'
 export { createStorybookDevframe } from './kernel/devframe'
+export type { DockClientScript } from './kernel/dock-group'
 export { registerStorybookHubSurfaces } from './kernel/hub'
 export type {
   ChDiagnostics,

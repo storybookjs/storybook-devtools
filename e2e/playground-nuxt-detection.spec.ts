@@ -70,20 +70,20 @@ test.describe('Nuxt SSR playground detection coverage', () => {
               | null
             const shadow = dock?.shadowRoot
             const html = shadow?.innerHTML || ''
-            const importsResponse = await fetch(
-              '/__devtools-client-imports.js',
-            )
-            const imports = importsResponse.ok
-              ? await importsResponse.text()
-              : ''
+            const w = window as any
+            const ctx =
+              w.__VITE_DEVTOOLS_CLIENT_CONTEXT__ ||
+              w.__DEVFRAME_HUB_CLIENT_CONTEXT__
 
             return {
               hasDock: Boolean(dock),
               hasUnauthorized: html.includes('Unauthorized'),
               hasStorybookIcon:
                 html.includes('FF4785') || html.includes('%23FF4785'),
-              hasComponentHighlighterImport: imports.includes(
-                'action:component-highlighter',
+              hasInspectorInStorybookGroup: ctx?.docks.entries.some(
+                (entry: any) =>
+                  entry.id === 'component-highlighter' &&
+                  entry.groupId === 'storybook',
               ),
               hasMultipleDockButtons:
                 (shadow?.querySelectorAll('button').length || 0) >= 3,
@@ -99,7 +99,7 @@ test.describe('Nuxt SSR playground detection coverage', () => {
         hasDock: true,
         hasUnauthorized: false,
         hasStorybookIcon: true,
-        hasComponentHighlighterImport: true,
+        hasInspectorInStorybookGroup: true,
         hasMultipleDockButtons: true,
       })
   })

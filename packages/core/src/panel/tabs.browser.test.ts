@@ -12,10 +12,9 @@ afterEach(() => {
 function setup(tabs: PanelTab[]) {
   const app = document.createElement('div')
   document.body.append(app)
-  const panel = { openTab: vi.fn() } as unknown as PanelContext
-  const controller = createPanelTabs(app, [defineDevtoolsModule({ name: 'test', ui: { panelTabs: tabs } })], panel)
+  const controller = createPanelTabs(app, [defineDevtoolsModule({ name: 'test', ui: { panelTabs: tabs } })], {} as PanelContext)
   cleanups.push(controller.dispose)
-  return { app, controller }
+  return { controller, visible: () => Array.from(app.querySelectorAll('.tab-pane.active'), pane => pane.id) }
 }
 
 function tab(id: string, order: number, mount = vi.fn(() => vi.fn())): PanelTab {
@@ -23,12 +22,13 @@ function tab(id: string, order: number, mount = vi.fn(() => vi.fn())): PanelTab 
 }
 
 describe('module panel tabs', () => {
-  it('renders the registered rail and panes in order', async () => {
-    const { app, controller } = setup([tab('second', 20), tab('first', 10)])
-    expect(Array.from(app.querySelectorAll('.rail-btn'), button => button.getAttribute('data-tab'))).toEqual(['first', 'second'])
-    expect(Array.from(app.querySelectorAll('.tab-pane'), pane => pane.id)).toEqual(['pane-first', 'pane-second'])
-    await controller.openTab('first')
-    expect(app.querySelector('.rail-btn.active')?.getAttribute('data-tab')).toBe('first')
+  it('shows one pane, and ignores tabs it does not know', async () => {
+    const { controller, visible } = setup([tab('one', 1), tab('two', 2)])
+    expect(visible()).toEqual([])
+    expect(await controller.openTab('two')).toBe(true)
+    expect(visible()).toEqual(['pane-two'])
+    expect(await controller.openTab('other')).toBe(false)
+    expect(visible()).toEqual(['pane-two'])
   })
 
   it('cleans up the previous mount before switching tabs', async () => {
@@ -43,10 +43,9 @@ describe('module panel tabs', () => {
     expect(cleanup).toHaveBeenCalledBefore(nextMount)
   })
 
-  it('accepts a module without UI contributions', () => {
-    const app = document.createElement('div')
-    const controller = createPanelTabs(app, [defineDevtoolsModule({ name: 'server-only' })], {} as PanelContext)
-    expect(app.querySelectorAll('.rail-btn')).toHaveLength(0)
+  it('accepts a module without UI contributions', async () => {
+    const controller = createPanelTabs(document.createElement('div'), [defineDevtoolsModule({ name: 'server-only' })], {} as PanelContext)
+    expect(await controller.openTab('server-only')).toBe(false)
     controller.dispose()
   })
 

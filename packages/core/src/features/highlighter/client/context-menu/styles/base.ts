@@ -37,7 +37,9 @@ export const BASE_STYLES = /* css */ `
   }
 
   .panel-body {
+    max-height: calc(100vh - 20px);
     padding: 16px 18px;
+    overflow-y: auto;
   }
 
   /* ── Breadcrumb ────────────────────────── */

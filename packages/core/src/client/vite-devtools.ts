@@ -13,6 +13,8 @@ import {
   surfaceHandlesPanelActions,
 } from './active-surface'
 import { debug, error as logError } from './logger'
+import { connectPanelDocks } from './panel-docks'
+import { PANEL_DOCK_ID, STORYBOOK_DOCK_GROUP_ID } from '../shared/panel-docks'
 
 // Track previous subscription so we never stack duplicate listeners
 // (clientScriptSetup may be called more than once on HMR or dock reconnect)
@@ -64,19 +66,27 @@ export default function clientScriptSetup(ctx: DockClientScriptContext): void {
     })
   }
 
+  // Every Storybook dock runs this script; only the inspector is an action.
+  const isInspector = ctx.current.entryMeta.type === 'action'
+  let isHighlighting = false
   const activate = () => {
-    debug('dock activated - enabling highlight mode')
+    debug('dock activated')
     // Claim "driver" for this surface, so panel-open/navigation actions that
     // follow (e.g. Go to story) route here instead of popping every surface.
     setActiveSurface(ctx.rpc, ctx.clientType)
+    if (!isInspector) return
+    isHighlighting = true
     setHighlightMode(true)
   }
 
+  connectPanelDocks(ctx)
   if (!initializedDocks.has(ctx.current)) {
     initializedDocks.add(ctx.current)
     ctx.current.events.on('entry:activated', activate)
     ctx.current.events.on('entry:deactivated', () => {
-      debug('dock deactivated - disabling highlight mode')
+      // Some hosts emit this for every unselected dock on each switch.
+      if (!isHighlighting) return
+      isHighlighting = false
       setHighlightMode(false)
     })
     // The hub selects action entries before importing/executing their script.
@@ -98,7 +108,7 @@ export default function clientScriptSetup(ctx: DockClientScriptContext): void {
           const active = await getActiveSurface(ctx.rpc)
           if (!surfaceHandlesPanelActions(ctx.clientType, active)) return
           if (ctx.docks?.switchEntry) {
-            await ctx.docks.switchEntry('storybook-devtools')
+            await ctx.docks.switchEntry(PANEL_DOCK_ID)
           }
         },
       })
@@ -108,12 +118,17 @@ export default function clientScriptSetup(ctx: DockClientScriptContext): void {
     }
   }
 
-  // Expose a function so the double-Escape handler in listeners.ts can
-  // programmatically toggle the dock off (updates the DevTools button state).
+  // Lets a double Escape in the page turn the inspector off, also when the
+  // shortcut turned it on without selecting its dock.
   ;(
     window as unknown as { __componentHighlighterDeactivateDock?: () => void }
   ).__componentHighlighterDeactivateDock = () => {
-    ctx.docks.toggleEntry(ctx.current.entryMeta.id)
+    const selected = ctx.docks.entries.find(({ id }) => id === ctx.docks.selectedId)
+    if (selected?.type === 'action' && selected.groupId === STORYBOOK_DOCK_GROUP_ID) {
+      void ctx.docks.switchEntry(null)
+    } else {
+      setHighlightMode(false)
+    }
   }
 
   // Clean up previous listener before adding a new one

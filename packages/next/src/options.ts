@@ -43,7 +43,7 @@ export interface NextComponentHighlighterOptions {
   writeStoryFiles?: boolean
   /** Custom directory for story files, relative to the component. */
   storiesDir?: string
-  /** Custom devtools dock ID. @default 'component-highlighter' */
+  /** Dock ID of the component inspector. @default 'component-highlighter' */
   devtoolsDockId?: string
   /**
    * React Server Components mode. The App Router ships Server Components by

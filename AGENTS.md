@@ -71,6 +71,7 @@ published dependency. pnpm refreshes that copy after `pnpm build`; watch mode
 3. **Use shared test primitives**
    - Reuse:
      - `e2e/highlighter-helpers.ts`
+     - `e2e/dock-helpers.ts` (opens and switches entries of the Storybook dock group)
      - `e2e/common-highlighter-suite.ts`
      - `e2e/common-listeners-replay-suite.ts` (late-loading listeners recovery)
      - `e2e/common-mcp-suite.ts` (runtime MCP; `callMcp` is also the client for Storybook MCP checks)
@@ -118,19 +119,17 @@ authorization works). The DevTools dock lives inside
 const dock = document.querySelector('devframes-dock-embedded');
 const shadow = dock?.shadowRoot;
 
-// Find dock buttons (Storybook, Component Highlighter, etc.)
-const buttons = shadow?.querySelectorAll('button');
-// Click by title: btn.title === 'Storybook' or 'Component Highlighter'
+// The Storybook button shows a menu: Storybook UI, Component Inspector, Coverage, About.
+// The inspector works on the page and opens no panel. While an entry is active, the same button closes it.
+shadow?.querySelector('button[aria-label="Storybook"]');
+const buttons = shadow?.querySelectorAll('button'); // menu entries: match by text
 
-// Access the panel iframe (Storybook/Component Highlighter/Coverage/About tabs)
+// Access the panel iframe shared by every entry; it has no navigation of its own
 const iframe = shadow?.querySelector('iframe');
 const iframeDoc = iframe?.contentDocument;
 
-// Interact with panel rail buttons (top-level tabs)
-iframeDoc?.querySelectorAll('.rail-btn');  // click by .title, e.g. 'Component Highlighter', 'Coverage'
-
 // Panel-specific elements
-iframeDoc?.getElementById('highlight-toggle');  // highlight mode toggle
+iframeDoc?.querySelector('.tab-pane.active');   // the visible view
 iframeDoc?.querySelectorAll('.cov-item');        // coverage list rows
 iframeDoc?.querySelector('.cov-search');       // component name/path search
 iframeDoc?.querySelector('.cov-primary-action'); // Create story / View stories
@@ -169,15 +168,15 @@ ctx.rpc.requestTrustWithToken(token);
   (`packages/core/src/features/story-index/service.ts`, `packages/core/src/features/coverage/dashboard.ts`)
 - Hover on coverage rows: highlight overlays appear on app page (`[data-coverage-highlight]`)
 - Highlight toggle: `window.__componentHighlighterIsActive()` reflects state, cursor changes
-- First dock activation: click the real Component Highlighter button on a fresh
+- First dock activation: choose Component Inspector in the Storybook menu on a fresh
   page, verify hover outlines, then close and reopen it. Automation enable hooks
-  bypass the lazy action-script lifecycle and cannot prove this behavior.
+  bypass the lazy dock-script lifecycle and cannot prove this behavior.
 - Scroll-to-component: locate button triggers scroll via RPC
 - Create story / Generate all: stories created without errors; bulk creation
   emits one summary notification, including the failure count
 - Notifications: compact Storybook styling in light and dark mode, with
   working dismissal; Next/Rsbuild must mount the Messages plugin
-- About: documentation link is here, not in the rail
+- About: documentation link is here, not in the dock menu
 - Hover outlines: blue without stories, pink with stories, dashed for siblings;
   the name aligns with the component and the badge stays within the viewport
 - Live prop editing (React AND Vue): the pencil on a prop row edits the live app; reset restores the original
@@ -189,7 +188,9 @@ ctx.rpc.requestTrustWithToken(token);
   `e2e/storybook-integration.spec.ts`)
 - Launch: "Start Storybook" never opens a browser tab (`BROWSER=none` in the
   child env; Storybook 11 builds that dropped `--no-open` reject that flag)
-- Inspector tabs: Properties is the default for a new component instance;
+- Inspector menu: a component with stories shows a live preview, with a button per
+  story; without a running Storybook it offers to start it
+- Component Details tabs (opened from Coverage): Properties is the default for a new component instance;
   Stories owns previews. A shared footer keeps story creation available while
   editing Properties or browsing Stories/Docs. Verify saving edited props from
   Properties and footer visibility while scrolling. Docs appears only for a matching autodocs
