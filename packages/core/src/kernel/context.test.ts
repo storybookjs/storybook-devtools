@@ -14,7 +14,7 @@ it('launches into the calling hub when Nuxt installs the plugin in two contexts'
       startPtySession: vi.fn(async () => ({ id: 'storybook-dev', status: 'running', buffer: [] })),
       events: { on: vi.fn(() => () => {}) },
     },
-    docks: { register: vi.fn() },
+    docks: { register: vi.fn(), views: new Map() },
     commands: { register: vi.fn() },
   })
   const first = makeHub()

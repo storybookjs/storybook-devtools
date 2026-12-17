@@ -124,7 +124,7 @@ export async function checkStorybook(panel: PanelContext): Promise<boolean> {
   return (await getStorybookStatus(panel)).running
 }
 
-/** Keeps the manager iframe alive across rail switches. */
+/** Keeps the manager iframe alive across tab switches. */
 export function mount(el: HTMLElement, panel: PanelContext): () => void {
   const initialize = async (): Promise<void> => {
     const url = getStorybookUrl(panel)

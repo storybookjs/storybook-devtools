@@ -10,12 +10,13 @@ import {
   type ChDiagnostics,
 } from '../instrumentation/diagnostics'
 import { getStorybookDevframeContext } from './context'
-import type { DockClientScript } from './module'
+import { registerStorybookDocks, type DockClientScript } from './dock-group'
 
 export interface StorybookHubSetupOptions {
+  /** Dock ID of the component inspector. */
   devtoolsDockId: string
   /**
-   * Client script for the highlighter action dock. Vite hosts pass the bare
+   * Client script for the Storybook docks. Vite hosts pass the bare
    * package specifier (resolved via the host's clientModuleResolution
    * template); other hosts pass a URL path to a served self-contained
    * bundle.
@@ -24,8 +25,8 @@ export interface StorybookHubSetupOptions {
 }
 
 /**
- * Registers instrumentation diagnostics, then runs every module's
- * `setupHub`. Excludes the Vite-only `clientModuleResolution` pre-seed,
+ * Registers instrumentation diagnostics and the Storybook docks, then runs
+ * every module's `setupHub`. Excludes the Vite-only `clientModuleResolution` pre-seed,
  * which stays with the Vite builder.
  */
 export function registerStorybookHubSurfaces(
@@ -34,8 +35,13 @@ export function registerStorybookHubSurfaces(
 ): { diagnostics: ChDiagnostics | null } {
   const host = getStorybookDevframeContext(ctx)
   const diagnostics = registerInstrumentationDiagnostics(ctx)
+  registerStorybookDocks(ctx, {
+    modules: host.modules,
+    inspectorDockId: options.devtoolsDockId,
+    clientScript: options.dockClientScript,
+  })
   for (const module of host.modules) {
-    module.setupHub?.({ ctx, host, ...options })
+    module.setupHub?.({ ctx, host })
   }
   return { diagnostics }
 }

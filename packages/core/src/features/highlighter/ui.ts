@@ -7,10 +7,10 @@ export const highlighterUi: ModuleUi = {
   setup: setupHighlighter,
   panelTabs: [{
     id: 'highlighter',
-    title: 'Component Highlighter',
+    title: 'Component Details',
     icon: CROSSHAIR_ICON,
     order: 20,
-    buttonId: 'highlight-toggle',
+    hidden: true,
     load: () => import('./panel/highlighter-tab'),
   }],
 }

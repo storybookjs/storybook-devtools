@@ -5,7 +5,7 @@ import type { ModuleUi } from '../../panel/context'
 export const storybookProcessUi: ModuleUi = {
   panelTabs: [{
     id: 'storybook',
-    title: 'Storybook',
+    title: 'Storybook UI',
     icon: SB_TAB_ICON,
     order: 10,
     load: () => import('./panel/storybook-tab'),

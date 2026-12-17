@@ -17,7 +17,7 @@ export interface ComponentHighlighterOptions {
    */
   exclude?: string[]
   /**
-   * Custom devtools dock ID
+   * Dock ID of the component inspector
    * @default 'component-highlighter'
    */
   devtoolsDockId?: string

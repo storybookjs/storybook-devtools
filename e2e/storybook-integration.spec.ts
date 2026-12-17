@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as fs from 'node:fs'
 import * as path from 'pathe'
+import { openDockEntry, switchDockEntry } from './dock-helpers'
+import { getHighlightIdByComponent } from './highlighter-helpers'
 import { callMcp } from './common-mcp-suite'
 import { expectPreviewFormat, expectStoryFileFormat, expectedStoryFormat } from './story-format-helpers'
 
@@ -36,17 +38,13 @@ test('panel launch, real story writes and preview', async ({ page }, testInfo) =
     fs.rmSync(story, { force: true })
     await page.goto('/')
     await page.request.get('/__devframes/__connection.json').catch(() => {})
-    const dock = page.locator('devframes-dock-embedded button[aria-label="Storybook"]')
-    await dock.waitFor({ state: 'attached', timeout: 90_000 })
-    await dock.dispatchEvent('click')
+    await openDockEntry(page, 'Coverage')
     const panel = page.frameLocator('devframes-dock-embedded iframe')
-    await expect(panel.locator('.rail-btn').first()).toBeVisible({ timeout: 20_000 })
-
-    await panel.locator('.rail-btn[title="Coverage"]').click()
+    await expect(panel.locator('#pane-coverage')).toBeVisible({ timeout: 20_000 })
     await panel.getByRole('searchbox', { name: 'Find components' }).fill('Button')
     await expect(panel.getByRole('button', { name: 'Create story for Button', exact: true })).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Generate all', exact: true })).toBeVisible()
-    await panel.locator('.rail-btn[title="Storybook"]').click()
+    await switchDockEntry(page, 'Storybook UI')
 
     const data = {
       meta: {
@@ -124,6 +122,19 @@ test('panel launch, real story writes and preview', async ({ page }, testInfo) =
       ['Batch One', 'Batch Two', 'Plain', 'Recorded'])
     const recorded = buttonStories.find(entry => entry.name === 'Recorded')
     expect(recorded).toBeTruthy()
+    // The on-page inspector previews the component's stories without the panel.
+    await page.evaluate(id => {
+      const w = window as any
+      w.__componentHighlighterEnable()
+      w.__componentHighlighterSelectById(id)
+    }, await getHighlightIdByComponent(page, 'Button'))
+    await page.locator('.story-name', { hasText: 'Recorded' }).click()
+    await expect(page.locator('.story-name[aria-pressed="true"]')).toHaveText('Recorded')
+    await expect(page.frameLocator('.story-preview iframe').locator('#storybook-root button'))
+      .toBeVisible({ timeout: 60_000 })
+    await page.screenshot({ path: testInfo.outputPath('inspector-preview.png') })
+    await page.evaluate(() => (window as any).__componentHighlighterDisable())
+    await expect(page.locator('.story-preview')).toHaveCount(0)
     // Prove the complementary Storybook MCP server is reachable on each
     // configured framework, independently of the application runtime MCP.
     const mcp = await callMcp(page.request, `${storybookUrl}/mcp`, 'tools/list')
@@ -148,8 +159,9 @@ test('panel launch, real story writes and preview', async ({ page }, testInfo) =
       expect(report).toContain(`## Passing Stories\n\n- ${recorded!.id}`)
     }
     // Inspector tabs share one story draft and creation action.
-    await panel.locator('.rail-btn[title="Coverage"]').click()
-    await panel.getByRole('searchbox', { name: 'Find components' }).fill('Button')
+    await switchDockEntry(page, 'Coverage')
+    // Retyping the kept search would race the list's refresh.
+    await expect(panel.getByRole('searchbox', { name: 'Find components' })).toHaveValue('Button')
     await panel.getByRole('button', { name: 'View stories for Button', exact: true }).click()
     await expect(panel.getByRole('tab', { name: /^Stories/ })).toHaveAttribute('aria-selected', 'true')
     await panel.getByRole('tab', { name: 'Properties', exact: true }).click()

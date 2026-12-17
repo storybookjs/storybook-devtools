@@ -5,17 +5,9 @@ import type { CreateStorybookDevframeDeps } from './context'
 import type { DevtoolsHooks } from './hooks'
 import type { ModuleUi } from '../panel/context'
 
-/** How the highlighter dock loads its client script on a given host. */
-export interface DockClientScript {
-  importFrom: string
-  importName?: string
-}
-
 export interface HubSetupContext {
   ctx: DevframeHubContext
   host: CreateStorybookDevframeDeps
-  devtoolsDockId: string
-  dockClientScript: DockClientScript
 }
 
 /**
@@ -34,7 +26,7 @@ export interface DevtoolsModule {
   hooks?: Partial<DevtoolsHooks>
   /** Runs in every devframe context, after `rpc` and `sharedState`. */
   setup?: (ctx: DevframeNodeContext, host: CreateStorybookDevframeDeps) => void
-  /** Runs once per hub: docks, commands, terminals and messages live here. */
+  /** Runs once per hub: commands, terminals and messages live here. */
   setupHub?: (context: HubSetupContext) => void
 }
 

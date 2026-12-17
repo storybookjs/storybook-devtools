@@ -37,7 +37,7 @@ Inside `packages/core/src`:
 | `instrumentation/` | Portable unplugin transform core, runtime helpers, diagnostics, Storybook peer check |
 | `builders/vite`, `builders/rsbuild`, `builders/webpack` | One adapter per bundler; `builders/shared` holds the client-bundle route, sidecar port and framework bundler config |
 | `features/<name>/` | One directory per feature: its module (`index.ts`), RPC functions (`rpc/`), services, in-page code (`client/`) and panel tab (`panel/`) |
-| `panel/` | Panel shell: bootstrap, rail and tabs, RPC client, shared panel state and styles |
+| `panel/` | Panel shell: bootstrap, tabs, RPC client, shared panel state and styles |
 | `client/` | In-page shell: the `listeners` and `vite-devtools` entries, registry sync and client RPC handlers |
 | `shared/` | Code used by both server and browser: registry types, story matching, story-file patterns |
 
@@ -53,12 +53,13 @@ internal `modules` builder option. A module can declare:
 - `rpc` and `sharedState`, registered under the `component-highlighter` scope
   in every devframe context (`kernel/devframe.ts`);
 - `setup(ctx, host)`, run in every devframe context after registration;
-- `setupHub({ ctx, host, devtoolsDockId, dockClientScript })`, run once per hub
-  for docks, commands, terminals and messages (`kernel/hub.ts`);
+- `setupHub({ ctx, host })`, run once per hub for commands, terminals and
+  messages (`kernel/hub.ts`);
 - `hooks`, registered once per host on a `hookable` registry
   (`kernel/hooks.ts`). `story:written` fires after a story file is written;
   the story-index module invalidates the index from it;
 - `ui.panelTabs`, with stable IDs, titles, icons, order and lazy `load` functions.
+  Each one becomes an entry in the Storybook dock group (`kernel/dock-group.ts`).
   Each entry mounts into a pane with `PanelContext` and returns a cleanup that
   runs on switch. The context provides RPC, shared state, selection, panel
   navigation, URLs and notifications. Use `ui.setup` for subscriptions that
@@ -95,9 +96,9 @@ It owns the transform pipeline (filter → `framework.detect` →
 `framework.transform`), coverage tracking, diagnostics dedupe, and virtual
 module resolution. Each bundler host (below) wraps it with its own adapter.
 
-`packages/core/src/kernel/hub.ts` registers instrumentation diagnostics and runs each
-module's `setupHub`: notifications, the terminals reference, the
-`component-highlighter` action dock, and the Mod+K commands.
+`packages/core/src/kernel/hub.ts` registers instrumentation diagnostics and the
+Storybook dock group, then runs each module's `setupHub`: notifications, the
+terminals reference, and the Mod+K commands.
 
 `packages/react/src/dedupe.ts` detects a React-major mismatch between the app and
 this plugin's own `react-element-to-jsx-string` dependency, and decides
@@ -199,11 +200,15 @@ runtime replay above. It renders highlight rectangles in
 and drives the Shadow DOM context menu. `packages/core/src/features/story-generation/client/interaction-recorder.ts`
 captures user actions as play-function steps for "Create with Interactions".
 
-`vite-devtools.ts` handles the action dock's lifecycle. The hub selects an
-action before importing its client script, so setup checks `current.isActive`
-to recover the first activation and binds events once per dock state. RPC
-receivers initialize immediately when a host context is available, before
-the activation broadcast; delayed host startup still uses the retry loop.
+`vite-devtools.ts` is the client script of every Storybook dock, so opening any
+of them loads the in-page client. It records which surface is driving, relays
+story creation and navigation, and calls `connectPanelDocks` (`panel-docks.ts`),
+which keeps the selected dock in step with the view in the shared iframe. It
+also clears `highlighter-tab-active` when the last view closes, because hosts can
+remove the iframe before the panel could report it. For the inspector, an action
+dock, it also turns highlight mode on and off. The hub selects an action before
+importing its script, so setup checks `current.isActive` to recover the first
+activation and binds events once per dock state.
 
 The portable devframe declares `@devframes/service-open`, including the
 repository root for symlinked source trees. The Vite adapter omits that
@@ -236,10 +241,21 @@ them from postponing app sync.
 ### 5. DevTools panel
 
 `packages/core/src/panel/panel.ts` is served as the devframe's `clientAssets` SPA at
-`/__storybook-devtools/`. Four tabs: Storybook (embedded iframe), Component Highlighter, Coverage
+`/__storybook-devtools/`. Four views: Storybook UI (embedded iframe), Component Details, Coverage
 (dashboard, bulk "Generate all"), and About (documentation and GitHub links).
-The rail uses a monochrome Storybook icon; the About page retains the full logo.
-The highlighter header labels its editor action "Open component in editor";
+The panel has no navigation of its own. Each view is an entry in the `storybook`
+dock group, and all entries share one iframe through `frameId`. The dock and the
+panel exchange `open` and `ready` messages (`shared/panel-docks.ts`), so links
+between views also move the dock selection. Clicking the group always shows its
+menu first.
+
+The group also holds the Component Inspector, an action dock that works on the
+page without opening the panel: hovering outlines components, and a click opens
+the floating context menu. For a component with stories, that menu previews one
+story at a time and offers to start Storybook (`context-menu/stories-section.ts`). `devtoolsDockId` sets its ID. Component Details is
+registered with `visibility: 'false'`, so it has no menu entry; Coverage links
+to it for properties, story previews and docs.
+The details header labels its editor action "Open component in editor";
 its menu only includes the separate story-editor action when available. Story
 navigation uses the Storybook channel API
 (`__STORYBOOK_ADDONS_CHANNEL__.emit('setCurrentStory')`).
@@ -249,7 +265,7 @@ by story existence. A row's name opens Properties; its primary action creates
 stories or opens Stories. Secondary actions are in the row menu. Search state
 survives coverage refreshes. Generate all has a panel-wide in-flight guard.
 
-The Component Highlighter detail pane uses peer Properties, Stories, and Docs
+The Component Details pane uses peer Properties, Stories, and Docs
 tabs (`buildDetailTabs`) with ARIA tab/panel relationships and roving keyboard
 focus. Properties is the default for a new component instance; Stories contains
 live previews. A shared `.hl-create-story` footer keeps the story name and creation
@@ -708,10 +724,11 @@ their hub, so this plugin's installation is the only one there.
 | `packages/core/src/features/notifications/` | Notification abstraction (DevTools Logs API + console fallback) |
 | `packages/core/src/features/navigation/` | Panel config, tab navigation, docs URL and command |
 | `packages/core/src/features/mcp/` | Runtime MCP: read-only tools, fetch handler, Connect middleware, client snapshot query |
-| `packages/core/src/panel/` | Panel shell: lifecycle and rail in `tabs.ts`, shared services in `context.ts`, `state.ts` and `rpc.ts` |
+| `packages/core/src/panel/` | Panel shell: tab lifecycle in `tabs.ts`, shared services in `context.ts`, `state.ts` and `rpc.ts` |
 | `packages/ui/src/` | Shared light and dark tokens, icons and prop editor for the panel and context menu |
 | `packages/core/src/client/listeners.ts` | In-page entry: event wiring, highlight mode state, keyboard shortcuts |
-| `packages/core/src/client/vite-devtools.ts` | DevTools dock action script |
+| `packages/core/src/client/vite-devtools.ts` | Client script of every Storybook dock |
+| `packages/core/src/client/panel-docks.ts` | Syncs the selected dock with the panel iframe and the overlay |
 | `packages/core/src/shared/` | Registry types, story matching, instance selection, story-file patterns |
 | `packages/react/src/` | React transform (module parsing in `module-facts.ts`), runtime module, component tree capture, devtools hook, story generator, dedupe check |
 | `packages/vue/src/` | Vue transform, runtime module, devtools hook, prop serialization, story generator |
@@ -726,7 +743,7 @@ their hub, so this plugin's installation is the only one there.
 | `__componentHighlighterEnable()` | Enable highlight mode (bypass dock) |
 | `__componentHighlighterDisable()` | Disable highlight mode |
 | `__componentHighlighterIsActive()` | Check if highlight mode is on |
-| `__componentHighlighterDeactivateDock()` | Programmatically toggle the dock off |
+| `__componentHighlighterDeactivateDock()` | Turn the inspector off, with its dock |
 | `__componentHighlighterSelectById(id)` | Select a component instance by registry ID |
 | `__componentHighlighterGetRegistry()` | Return the live name→filePath registry Map |
 | `__componentHighlighterDebug` | Set `true` for verbose debug logging |
@@ -759,7 +776,7 @@ function, the server broadcasts, a client-registered handler acts on the DOM.
 | `notify` | — (server-side only) | Show a toast notification |
 | — (create-story handler) | `story-created` | Server broadcasts the story creation result; client relays it to `visit-story` when Storybook is running |
 | — (command handler) | `do-open-url` | Open a URL in a new tab (e.g. Storybook docs) |
-| — (command handler) | `do-open-panel-tab` | Switch the dock to the Storybook panel entry |
+| — (command handler) | `do-open-panel-tab` | Switch the dock to the entry of a panel tab |
 | — (command handler) | `do-switch-tab` | Switch to a specific panel tab |
 
 ## Shared state (auto-synced between server and clients)
@@ -772,13 +789,13 @@ function, the server broadcasts, a client-registered handler acts on the DOM.
 | `highlight-active` | `boolean` | Whether highlight mode is on |
 | `highlights-visible` | `boolean` | Whether the selected component's persistent highlight is shown; the client owns it, the panel mirrors it for the Show/Hide highlights label |
 | `selected-component` | `SerializedRegistryInstance \| null` | Currently selected component |
-| `highlighter-tab-active` | `boolean` | Whether the panel's highlighter tab is active; drives whether client clicks open the panel or the context menu |
+| `highlighter-tab-active` | `boolean` | Whether Component Details is open; written by the panel, cleared by the dock script on close; drives whether client clicks open the panel or the context menu |
 
 ## DevTools commands (Mod+K palette)
 
 | Command ID | Title | Shortcut | Description |
 |------------|-------|----------|-------------|
-| `storybook:toggle-highlight-mode` | Toggle Component Highlighter | `Mod+Shift+H` | Start/stop inspecting components |
+| `storybook:toggle-highlight-mode` | Toggle Component Inspector | `Mod+Shift+H` | Start/stop inspecting components |
 | `storybook:create-missing-stories` | Write Stories for Missing Components | — | Generate stories for all visible uncovered components |
 | `storybook:see-coverage` | See Component Coverage | — | Open the coverage dashboard |
 | `storybook:open-docs` | Open Storybook Docs | — | Open the Storybook documentation site |
@@ -902,7 +919,7 @@ pnpm exec playwright test e2e/playground-next-detection.spec.ts      # port 5178
 # Shared suites are registered by each playground spec; filter by suite name
 pnpm exec playwright test -g "common highlighter features"
 
-# Actual dock first-click activation and panel rendering (all six hosts)
+# Storybook dock group, inspector activation and panel rendering (all six hosts)
 pnpm exec playwright test -g "storybook panel render"
 
 # Runtime MCP (all six hosts)

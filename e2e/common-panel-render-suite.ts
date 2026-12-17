@@ -1,7 +1,8 @@
 import type { test as testBase, expect as expectBase } from '@playwright/test'
+import { dockMenuEntry, openDockEntry, selectedDock, storybookDock, switchDockEntry } from './dock-helpers'
 
 /**
- * Opens the real DevTools dock panel (the `storybook-devtools` iframe dock)
+ * Opens the real DevTools dock panel (the Storybook dock group and its iframe)
  * and asserts the panel SPA actually renders and receives synced data —
  * the seam every window-global-driven suite skips.
  */
@@ -11,7 +12,7 @@ export function registerPanelRenderSuite(
   opts: { componentName: string },
 ) {
   test.describe('storybook panel render', () => {
-    test('first highlighter dock click activates, closes, and reactivates', async ({ page }) => {
+    test('one Storybook dock groups every entry and toggles the inspector', async ({ page }) => {
       test.setTimeout(120_000)
       const duplicateRpcWarnings: string[] = []
       page.on('console', message => {
@@ -19,18 +20,29 @@ export function registerPanelRenderSuite(
       })
       await page.goto('/')
       await page.request.get('/__devframes/__connection.json').catch(() => {})
-      const dock = page.locator('devframes-dock-embedded button[aria-label="Component Highlighter"]')
-      await dock.waitFor({ state: 'attached', timeout: 90_000 })
-      for (const enabled of [true, false, true, false]) {
-        await dock.dispatchEvent('click')
-        await expect.poll(() => page.evaluate(() =>
-          (window as any).__componentHighlighterIsActive?.() ?? false,
-        )).toBe(enabled)
-        if (enabled) {
-          await page.getByRole('heading', { name: 'All Tasks' }).hover()
-          await expect(page.locator('#component-highlighter-container [data-highlight-id]').first()).toBeVisible()
-        }
+      const isActive = () => page.evaluate(() =>
+        (window as any).__componentHighlighterIsActive?.() ?? false,
+      )
+      for (let round = 0; round < 2; round++) {
+        // The group shows its menu first, also after a view was open.
+        await storybookDock(page).waitFor({ state: 'attached', timeout: 90_000 })
+        await storybookDock(page).dispatchEvent('click')
+        await expect(dockMenuEntry(page, 'Component Inspector')).toBeVisible()
+        expect(await selectedDock(page)).toBeNull()
+        await dockMenuEntry(page, 'Component Inspector').dispatchEvent('click')
+        await expect.poll(isActive).toBe(true)
+        expect(await selectedDock(page)).toBe('component-highlighter')
+        await page.getByRole('heading', { name: 'All Tasks' }).hover()
+        await expect(page.locator('#component-highlighter-container [data-highlight-id]').first()).toBeVisible()
+        // Inspecting stays on the page: a click opens the floating menu, not the panel.
+        await page.locator('#component-highlighter-container [data-highlight-id]').last().dispatchEvent('click')
+        await expect(page.locator('#save-story-with-interactions-btn')).toBeVisible()
+        await expect(page.locator('devframes-dock-embedded iframe')).toHaveCount(0)
+        await storybookDock(page).dispatchEvent('click')
+        await expect.poll(isActive).toBe(false)
+        expect(await selectedDock(page)).toBeNull()
       }
+      await expect(page.locator('devframes-dock-embedded').getByText('Component Highlighter')).toHaveCount(0)
       expect(duplicateRpcWarnings).toEqual([])
     })
 
@@ -45,27 +57,15 @@ export function registerPanelRenderSuite(
         .request.get('/__devframes/__connection.json')
         .catch(() => {})
 
-      // Playwright CSS locators pierce the dock's open shadow root.
-      // The collapsed dock expands on hover and its container intercepts
-      // real pointer events, so dispatch the click straight to the button.
-      const dockBtn = page.locator(
-        'devframes-dock-embedded button[aria-label="Storybook"]',
-      )
-      // next's dev server compiles routes lazily on first hit — allow for it.
-      await dockBtn.waitFor({ state: 'attached', timeout: 90_000 })
-      await dockBtn.dispatchEvent('click')
-
+      await openDockEntry(page, 'Storybook UI')
       const panel = page.frameLocator('devframes-dock-embedded iframe')
 
-      // The panel SPA booted: its rail rendered (fails on stale/unserved assets).
-      await expect(panel.locator('.rail-btn').first()).toBeVisible({
-        timeout: 15_000,
-      })
-
-      // Documentation belongs on About, and the rail uses the monochrome icon.
-      await expect(panel.locator('.rail-btn[title="Open Storybook docs"]')).toHaveCount(0)
-      await expect(panel.locator('.rail-btn[data-tab="storybook"] svg path')).toHaveAttribute('fill', 'currentColor')
-      await panel.locator('.rail-btn[title="About"]').click()
+      // The panel SPA booted (fails on stale/unserved assets). The dock group
+      // is its only navigation, and every entry shares one iframe.
+      await expect(panel.locator('#pane-storybook')).toBeVisible({ timeout: 15_000 })
+      await switchDockEntry(page, 'About')
+      await expect(panel.locator('#pane-about')).toBeVisible()
+      await expect(page.locator('devframes-dock-embedded iframe')).toHaveCount(1)
       const docsUrl = await page.evaluate(async () => {
         const w = window as any
         const ctx = w.__VITE_DEVTOOLS_CLIENT_CONTEXT__ || w.__DEVFRAME_HUB_CLIENT_CONTEXT__
@@ -75,7 +75,7 @@ export function registerPanelRenderSuite(
 
       // Coverage requires the full pipeline: transform tracking on the
       // server, registry sync from the app page, and the get-coverage RPC.
-      await panel.locator('.rail-btn[title="Coverage"]').click()
+      await switchDockEntry(page, 'Coverage')
       await expect(panel.locator('#pane-coverage')).toContainText(
         opts.componentName,
         { timeout: 20_000 },
@@ -91,6 +91,8 @@ export function registerPanelRenderSuite(
       await expect(row.locator('.cov-primary-action')).toHaveText(/Create story|View stories/)
       await row.getByRole('button', { name: `Inspect ${opts.componentName}`, exact: true }).click()
       await expect(panel.getByRole('tab', { name: 'Properties', exact: true })).toHaveAttribute('aria-selected', 'true')
+      // The dock follows a link between views.
+      await expect.poll(() => selectedDock(page)).toBe('storybook-devtools:highlighter')
       await expect(panel.locator('#hl-properties-panel')).toBeVisible()
       const storyName = panel.getByRole('textbox', { name: 'Story name' })
       const createStory = panel.getByRole('button', { name: 'Create story', exact: true })
@@ -110,7 +112,7 @@ export function registerPanelRenderSuite(
       await panel.getByRole('tab', { name: 'Properties', exact: true }).press('End')
       await expect(panel.getByRole('tab', { name: /^Stories/ })).toHaveAttribute('aria-selected', 'true')
       // Search state survives leaving and returning to Coverage.
-      await panel.locator('.rail-btn[title="Coverage"]').click()
+      await switchDockEntry(page, 'Coverage')
       await expect(search).toHaveValue(opts.componentName)
       await search.fill('')
 
@@ -129,7 +131,7 @@ export function registerPanelRenderSuite(
       await toast.locator('button').last().click()
       await expect(toast).toHaveCount(0)
 
-      await panel.locator('.rail-btn[title="Component Highlighter"]').click()
+      await panel.getByRole('button', { name: `Inspect ${opts.componentName}`, exact: true }).click()
       await page.waitForFunction(() => (window as any).__componentHighlighterIsActive?.())
       await page.evaluate((name) => {
         const w = window as any

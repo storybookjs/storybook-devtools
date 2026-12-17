@@ -8,6 +8,7 @@ import { scrollToComponent, showCoverageHighlights, showBatchCoverageHighlights,
 import { getHighlightActor } from '../features/highlighter/client/highlight-machine'
 import { registerRuntimeSnapshotHandler } from '../features/mcp/client/runtime-snapshot'
 import { syncHighlightsVisible } from './highlight-sync'
+import { openPanelDock } from './panel-docks'
 import { setRegistryRpcCallWhenTrusted, rpcCallFn } from './registry-sync'
 
 /**
@@ -143,14 +144,14 @@ export function autoInitRpc() {
           ctx.rpc.client.register({
             name: 'component-highlighter:do-open-panel-tab',
             type: 'action',
-            handler: async (_data: { tab: string }) => {
+            handler: async ({ tab }: { tab: string }) => {
               const clientCtx = getHostClientContext()
               // This runs in the app page (the embedded surface). Skip opening
               // the in-page dock when the user is driving from a standalone
               // surface (extension) — its own panel switches instead.
               const active = await getActiveSurface(clientCtx?.rpc)
               if (!surfaceHandlesPanelActions('embedded', active)) return
-              clientCtx?.docks?.switchEntry?.('storybook-devtools')
+              if (clientCtx?.docks) await openPanelDock(clientCtx.docks, tab)
             },
           })
         } catch {

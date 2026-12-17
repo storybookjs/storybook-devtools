@@ -37,18 +37,16 @@ export interface PanelContext {
 
 /** A browser entry contributed by a feature. */
 export interface PanelTab {
-  /** Stable rail and pane identifier. */
+  /** Stable dock and pane identifier. */
   id: string
-  /** Accessible rail label. */
+  /** Label in the Storybook dock group. */
   title: string
-  /** Inline SVG markup. */
+  /** Standalone SVG markup, colored with `currentColor`. */
   icon: string
-  /** Ascending rail position. */
+  /** Ascending position in the dock group. */
   order: number
-  /** Optional legacy button ID. */
-  buttonId?: string
-  /** Places a spacer before this rail entry. */
-  end?: boolean
+  /** Leaves the tab out of the dock group; other views link to it. */
+  hidden?: boolean
   /** Loads the tab's DOM lifecycle. */
   load: () => Promise<{ mount(el: HTMLElement, panel: PanelContext): () => void }>
 }

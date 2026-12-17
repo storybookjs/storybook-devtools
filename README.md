@@ -221,10 +221,11 @@ Options and caveats:
 - **Story generation** imports from the framework package read out of your `.storybook/main` config (e.g. `@storybook/nextjs-vite`); falls back to `@storybook/nextjs` when no Storybook config is found.
 - **Manual hook fallback** — if entry injection isn't viable in your setup, `getNextDevToolsHookScript()` returns the same hook script for manual delivery, e.g. via `<Script strategy="beforeInteractive">` in the root layout.
 
-### Open the highlighter
+### Open the inspector
 
-Start your app with `npm run dev`, open the DevTools dock, and activate
-**Component Highlighter**. Complete the authorization prompt if shown.
+Start your app with `npm run dev`, click **Storybook** in the DevTools
+dock, and choose **Component Inspector**. The same menu holds **Storybook UI**,
+**Coverage** and **About**. Complete the authorization prompt if shown.
 
 ## Usage
 
@@ -244,13 +245,14 @@ Start your app with `npm run dev`, open the DevTools dock, and activate
 - **Dashed border** - other instances of the same component type
 - **Tinted background** - selected component
 
-### Context Menu and Story Creation
+### Inspect Components and Create Stories
 
-Click a highlighted component to open its context menu:
+With the inspector on, click a highlighted component to open its floating menu:
 
 - **Open Code** / **Open Story** - open the source or story file in your editor (Open Story is omitted if no story exists yet)
 - **Copy Prompt** - copies an LLM-friendly prompt with component name, path, props, and story status
 - **View Story** - navigates to the story in the embedded Storybook panel
+- **Story previews** - the component's stories, rendered by your running Storybook; if it isn't running, start it from the menu
 - **Properties** - all current props with type-colored badges, expandable objects, and copy buttons
 
 To create a story: enter a name (auto-suggested from meaningful props like
@@ -258,9 +260,9 @@ variant, size, type), then click **Create** for a story with the current
 props, or **Create with Interactions** to record clicks, typing, and selections
 first and generate a story with a play function.
 
-Use the inspector's **Stories** tab for previews and **Docs** for available
+Select a component in **Coverage** to open its details. Use the **Stories** tab for previews and **Docs** for available
 component documentation. The story name and **Create story** button stay visible
-in a shared footer across all inspector tabs, so you can edit live props in
+in a shared footer across all details tabs, so you can edit live props in
 **Properties** and save them without switching tabs. Your draft name is preserved
 while switching tabs or refreshing the same component instance.
 
@@ -313,7 +315,7 @@ for supported component patterns and detection limitations.
 
 | Shortcut | Action |
 |----------|--------|
-| `Mod+Shift+H` | Toggle component highlighter (via command palette) |
+| `Mod+Shift+H` | Toggle the component inspector |
 | `Alt/Option` (press) | Toggle click-through mode (interact with app underneath highlights) |
 | `Escape` | Clear selection / close context menu |
 | `Escape` x2 (within 600ms) | Exit highlight mode entirely |
@@ -331,13 +333,13 @@ for supported component patterns and detection limitations.
 
 ### Stories aren't being created
 
-1. Ensure the DevTools dock is open and the Component Highlighter entry is active
+1. Open **Component Inspector** from the Storybook menu in the DevTools dock
 2. Check the browser console for errors
 3. Verify the output path is writable
 
 ### Components not being highlighted
 
-1. Activate **Component Highlighter** in the dock and complete the host's authorization prompt if shown
+1. Open **Component Inspector** from the Storybook menu in the dock and complete the host's authorization prompt if shown
 2. Ensure the file matches `include` and does not match `exclude`
 3. For React, use exported, named PascalCase components; in RSC mode the file must have its own `"use client"` directive
 4. For Vue, ensure the component has a `<script setup>` or `<script>` block

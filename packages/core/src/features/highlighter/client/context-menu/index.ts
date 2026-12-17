@@ -11,6 +11,7 @@ import { toBreadcrumbs, suggestStoryName } from '../format-utils'
 import { MENU_EYE_ICON as EYE_ICON, MENU_CODE_ICON as CODE_ICON, COPY_PROMPT_ICON, CLOSE_ICON } from '@storybook/experimental-devtools-ui'
 import { buildCreateStorySection } from './create-story-section'
 import { buildPropertiesSection } from './properties-section'
+import { buildStoriesSection, type StoriesSectionCallbacks } from './stories-section'
 import { STYLES } from './styles'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -26,7 +27,9 @@ export interface ContextMenuCallbacks {
   onSaveStory: (storyName: string) => void
   onSaveStoryWithInteractions: (storyName: string) => void
   onClose: () => void
-  visitStory?: (relativeFilePath: string) => void | Promise<void>
+  visitStory?: (relativeFilePath: string, storyName?: string) => void | Promise<void>
+  /** Enables story previews. */
+  previews?: Pick<StoriesSectionCallbacks, 'loadStories' | 'startStorybook'>
 }
 
 export interface ContextMenuHandle {
@@ -204,6 +207,17 @@ export function createContextMenu(
   header.appendChild(actions)
   body.appendChild(header)
 
+  const { previews } = callbacks
+  if (previews && storyInfo.hasStory) {
+    buildStoriesSection(body, {
+      ...previews,
+      openStory: storyName => {
+        void callbacks.visitStory?.(relativePath, storyName)
+        callbacks.onClose()
+      },
+    })
+  }
+
   const dismissPopover = buildPropertiesSection(body, shadow, instance, propEntries, recording)
   const saveBtn = buildCreateStorySection(body, recording, suggestedName, callbacks)
 
@@ -217,7 +231,8 @@ export function createContextMenu(
 
   document.body.appendChild(host)
 
-  requestAnimationFrame(() => {
+  // Story previews load later and can push the panel past the viewport.
+  const resizeObserver = new ResizeObserver(() => {
     const rect = panel.getBoundingClientRect()
     const vw = window.innerWidth
     const vh = window.innerHeight
@@ -235,6 +250,7 @@ export function createContextMenu(
     panel.style.left = `${left}px`
     panel.style.top = `${top}px`
   })
+  resizeObserver.observe(panel)
 
   // ── External event handlers ───────────────────────────────────────────
   const onClickOutside = (e: MouseEvent) => {
@@ -303,6 +319,7 @@ export function createContextMenu(
     },
     destroy() {
       dismissPopover()
+      resizeObserver.disconnect()
       document.removeEventListener('click', onClickOutside)
       document.removeEventListener('keydown', onEscape)
       host.remove()
