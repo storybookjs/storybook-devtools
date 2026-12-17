@@ -7,7 +7,7 @@ export const navigationUi: ModuleUi = {
     id: 'about',
     title: 'About',
     icon: HELP_ICON,
-    order: 40,
+    order: 70,
     load: () => import('./panel/about-tab'),
   }],
 }

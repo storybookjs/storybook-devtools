@@ -4,6 +4,8 @@ import { defineConfig, devices } from '@playwright/test'
 const portOffset = Number(process.env.PLAYWRIGHT_PORT_OFFSET || 0)
 const port = (value: number) => value + portOffset
 
+const registryUrl = `http://127.0.0.1:${port(5190)}`
+
 export default defineConfig({
   testDir: './e2e',
   // Each host has server-global RPC/shared state. Keep tests within a host
@@ -74,7 +76,13 @@ export default defineConfig({
 
   webServer: [
     {
+      command: `node packages/core/tests/fixtures/agent-registry.mjs ${port(5190)}`,
+      url: registryUrl,
+      reuseExistingServer: !process.env.CI && portOffset === 0,
+    },
+    {
       command: `pnpm --dir playground/react dev --host 127.0.0.1 --port ${port(5173)}`,
+      env: { AGENT_REGISTRY_URL: registryUrl },
       url: `http://127.0.0.1:${port(5173)}`,
       reuseExistingServer: !process.env.CI && portOffset === 0,
       timeout: 60000,
@@ -82,30 +90,35 @@ export default defineConfig({
     {
       command:
         `pnpm --dir playground/react18 dev --host 127.0.0.1 --port ${port(5175)}`,
+      env: { AGENT_REGISTRY_URL: registryUrl },
       url: `http://127.0.0.1:${port(5175)}`,
       reuseExistingServer: !process.env.CI && portOffset === 0,
       timeout: 60000,
     },
     {
       command: 'pnpm --dir playground/rsbuild dev',
+      env: { AGENT_REGISTRY_URL: registryUrl },
       url: `http://127.0.0.1:${port(5177)}`,
       reuseExistingServer: !process.env.CI && portOffset === 0,
       timeout: 60000,
     },
     {
       command: `pnpm --dir playground/vue dev --host 127.0.0.1 --port ${port(5174)}`,
+      env: { AGENT_REGISTRY_URL: registryUrl },
       url: `http://127.0.0.1:${port(5174)}`,
       reuseExistingServer: !process.env.CI && portOffset === 0,
       timeout: 60000,
     },
     {
       command: `pnpm --dir playground/nuxt dev --host 127.0.0.1 --port ${port(5176)}`,
+      env: { AGENT_REGISTRY_URL: registryUrl },
       url: `http://127.0.0.1:${port(5176)}`,
       reuseExistingServer: !process.env.CI && portOffset === 0,
       timeout: 60000,
     },
     {
       command: `pnpm --dir playground/next dev -p ${port(5178)} -H 127.0.0.1`,
+      env: { AGENT_REGISTRY_URL: registryUrl },
       url: `http://127.0.0.1:${port(5178)}`,
       reuseExistingServer: !process.env.CI && portOffset === 0,
       timeout: 120000,

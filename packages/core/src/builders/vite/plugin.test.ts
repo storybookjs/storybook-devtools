@@ -62,4 +62,23 @@ describe('storybookDevtools', () => {
       expect.objectContaining({ cwd: monorepoAppRoot }),
     )
   })
+
+  it('runs host:close when the dev server closes', async () => {
+    const { createServer } = await import('vite')
+    const { storybookDevtools } = await import('./plugin')
+    const onClose = vi.fn()
+    const server = await createServer({
+      configFile: false,
+      logLevel: 'silent',
+      server: { middlewareMode: true, ws: false },
+      optimizeDeps: { noDiscovery: true, include: [] },
+      plugins: storybookDevtools({
+        framework: fixtureFramework,
+        modules: [{ name: 'test', hooks: { 'host:close': onClose } }],
+      }),
+    })
+    expect(onClose).not.toHaveBeenCalled()
+    await server.close()
+    expect(onClose).toHaveBeenCalled()
+  })
 })

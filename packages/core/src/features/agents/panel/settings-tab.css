@@ -1,0 +1,72 @@
+/* ── Agent settings ──────────────── */
+
+.as-root {
+  height: 100%;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.as-title {
+  font-size: var(--sb-font-size-s2);
+  font-weight: var(--sb-font-weight-bold);
+}
+
+.as-list + .as-title { margin-top: 24px; }
+
+.as-hint {
+  margin: 4px 0 12px;
+  color: var(--sb-fgcolor-muted);
+  line-height: 1.5;
+}
+
+.as-list { list-style: none; }
+
+.as-registry { margin: 8px 0 12px; }
+
+.as-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--sb-bordercolor-default);
+}
+
+.as-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.as-label input { accent-color: var(--sb-color-secondary); }
+
+.as-text { min-width: 0; }
+
+.as-text,
+.as-row > .as-name { flex: 1; }
+
+.as-name { font-weight: var(--sb-font-weight-bold); }
+
+.as-description {
+  overflow: hidden;
+  color: var(--sb-fgcolor-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.as-note {
+  flex-shrink: 0;
+  color: var(--sb-fgcolor-muted);
+}
+
+.as-failure {
+  margin-bottom: 8px;
+  color: var(--sb-fgcolor-negative);
+}
+
+.as-root :focus-visible {
+  outline: 2px solid var(--sb-color-secondary);
+  outline-offset: 1px;
+}

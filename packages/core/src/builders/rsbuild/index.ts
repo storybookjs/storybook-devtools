@@ -50,7 +50,7 @@ export function storybookDevtoolsRsbuild(
 ): RsbuildPlugin {
   const { framework, clientAuth = true, ...pluginOptions } = options
   const logDebug = createDebugLogger(pluginOptions.debugMode ?? false)
-  const { devtoolsDockId, storybookUrl, force, writeStoryFiles, storiesDir, hookInjection } =
+  const { devtoolsDockId, storybookUrl, force, writeStoryFiles, storiesDir, hookInjection, agents, agentRegistry, agentPageTools } =
     resolveHostOptions(pluginOptions)
 
   let isServe = false
@@ -93,6 +93,9 @@ export function storybookDevtoolsRsbuild(
         state,
         modules,
         hooks: createHostHooks(modules),
+        agents,
+        agentRegistry,
+        agentPageTools,
         // Kicked off now, awaited by the handlers that need it.
         storybookFramework: resolveStorybookFramework(
           storyIndexService,

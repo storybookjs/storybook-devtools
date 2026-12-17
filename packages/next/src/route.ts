@@ -8,10 +8,14 @@ import {
   createHostHooks,
   createRuntimeMcp,
   createStorybookDevframe,
+  resolveAgentRegistry,
+  resolveAgents,
   registerStorybookHubSurfaces,
   resolveDualStackSidecarPort,
   resolveModules,
   resolveStorybookFramework,
+  type AgentSettingsOption,
+  type AgentsOption,
   type CreateStorybookDevframeDeps,
   type RuntimeMcp,
   type RuntimeMcpOptions,
@@ -47,6 +51,9 @@ export interface CreateStorybookDevtoolsRouteOptions {
   writeStoryFiles?: boolean
   storiesDir?: string
   devtoolsDockId?: string
+  agents?: AgentsOption
+  agentSettings?: AgentSettingsOption
+  agentPageTools?: boolean
 }
 
 /**
@@ -102,6 +109,11 @@ export function createStorybookDevtoolsRoute(
     storyIndexService,
     modules,
     hooks: createHostHooks(modules),
+    agents: options.agents === undefined ? configured.agents : resolveAgents(options.agents),
+    agentRegistry: options.agents === undefined && options.agentSettings === undefined
+      ? configured.agentRegistry
+      : resolveAgentRegistry(options.agents ?? configured.agents, options.agentSettings),
+    agentPageTools: options.agentPageTools ?? configured.agentPageTools,
   }
 
   // A pinned port only binds the family `host` below names; an unrelated

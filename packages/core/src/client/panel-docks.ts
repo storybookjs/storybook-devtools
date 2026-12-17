@@ -1,6 +1,7 @@
 import type { DockClientScriptContext } from '@vitejs/devtools-kit/client'
 import {
   onPanelMessage,
+  PANEL_DETAILS_TAB,
   panelTabOf,
   postPanelMessage,
   STORYBOOK_DOCK_GROUP_ID,
@@ -14,6 +15,11 @@ const connected = new WeakSet<object>()
 export async function openPanelDock(docks: Docks, tab: string): Promise<void> {
   const dock = docks.entries.find(entry => panelTabOf(entry) === tab)
   if (dock) await docks.switchEntry(dock.id)
+}
+
+/** The panel view the selected dock shows, if any. */
+export function selectedPanelTab(docks: Docks): string | undefined {
+  return panelTabOf(docks.entries.find(({ id }) => id === docks.selectedId))
 }
 
 /** Keeps the selected dock, the shared panel iframe and the app overlay in step. */
@@ -35,26 +41,27 @@ export function connectPanelDocks(
   }
   update()
 
-  function selectedTab(): string | undefined {
-    return panelTabOf(docks.entries.find(({ id }) => id === docks.selectedId))
-  }
-
   function update(): void {
-    const tab = selectedTab()
+    const tab = selectedPanelTab(docks)
     if (tab === shown) return
+    const isSwitch = !!tab && !!shown
     shown = tab
     showSelected()
-    if (tab) return
-    // Without a last view, clicking the group shows its menu.
-    delete panel.session.groupLastChildIds?.[STORYBOOK_DOCK_GROUP_ID]
+    if (!tab) {
+      // Without a last view, clicking the group shows its menu. The hub is
+      // saving its session right now and would not store a change made here.
+      setTimeout(() => { delete panel.session.groupLastChildIds?.[STORYBOOK_DOCK_GROUP_ID] })
+    }
+    if (isSwitch || tab === PANEL_DETAILS_TAB) return
     // The panel cannot report that it closed: some hosts remove its iframe.
+    // Opening clears what a closed browser tab left, so the panel can set it.
     void rpc.sharedState.get('component-highlighter:highlighter-tab-active').then(state => {
       state.mutate(active => { active.value = false })
     }).catch(() => {})
   }
 
   function showSelected(): void {
-    const tab = selectedTab()
+    const tab = selectedPanelTab(docks)
     if (tab) postPanelMessage(iframe?.contentWindow, { type: 'open', tab })
   }
 
@@ -68,7 +75,7 @@ export function connectPanelDocks(
     onPanelMessage(view, () => iframe?.contentWindow, message => {
       if (message.type === 'ready') return showSelected()
       // A hidden panel must not bring itself back.
-      if (selectedTab()) void openPanelDock(docks, message.tab)
+      if (selectedPanelTab(docks)) void openPanelDock(docks, message.tab)
     })
   }
 }

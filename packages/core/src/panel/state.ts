@@ -1,5 +1,6 @@
 import type { DevframeRpcClient } from 'devframe/client'
 import type { PanelContext, PanelEvent } from './context'
+import type { AgentSummary } from '../features/agents/types'
 import type { RegistryInstance } from './types'
 
 /** Creates the services shared by the panel shell and its contributions. */
@@ -13,6 +14,8 @@ export function createPanelState(openTab: PanelContext['openTab']) {
   let visible = true
   let storybookUrl = 'http://localhost:6006'
   let storybookDocsUrl = 'https://storybook.js.org/docs'
+  let agents: readonly AgentSummary[] = []
+  let agentSettings = false
 
   const panel: PanelContext = {
     get rpcClient() { return client },
@@ -22,6 +25,8 @@ export function createPanelState(openTab: PanelContext['openTab']) {
     get visible() { return visible },
     get storybookUrl() { return storybookUrl },
     get storybookDocsUrl() { return storybookDocsUrl },
+    get agents() { return agents },
+    get agentSettings() { return agentSettings },
     get selectedComponent() { return selectedComponent },
     set selectedComponent(next) {
       const changed = JSON.stringify(next) !== JSON.stringify(selectedComponent)
@@ -50,9 +55,11 @@ export function createPanelState(openTab: PanelContext['openTab']) {
     actions,
     emit,
     setClient(next: DevframeRpcClient) { client = next },
-    setConfig(config: { storybookUrl?: string; storybookDocsUrl?: string }) {
+    setConfig(config: { storybookUrl?: string; storybookDocsUrl?: string; agents?: AgentSummary[]; agentSettings?: boolean }) {
       storybookUrl = config.storybookUrl || storybookUrl
       storybookDocsUrl = config.storybookDocsUrl || storybookDocsUrl
+      agents = config.agents ?? agents
+      agentSettings = config.agentSettings ?? agentSettings
     },
     setRegistry(next: RegistryInstance[]) {
       registry = next

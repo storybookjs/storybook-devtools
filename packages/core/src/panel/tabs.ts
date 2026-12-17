@@ -2,7 +2,7 @@ import type { ModuleUi, PanelContext, PanelTab } from './context'
 
 /** Controls the active tab lifecycle. */
 export interface PanelTabs {
-  /** Opens a contribution by ID. Resolves to whether it exists. */
+  /** Opens a contribution by ID. Resolves to whether the host offers it. */
   openTab(id: string): Promise<boolean>
   /** Cleans up the active contribution. */
   dispose(): void

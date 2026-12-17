@@ -8,6 +8,8 @@ export interface DevtoolsHooks {
     event: { filePath: string },
     host: CreateStorybookDevframeDeps,
   ) => void | Promise<void>
+  /** The dev server is shutting down; release processes it owns. */
+  'host:close': () => void | Promise<void>
 }
 
 export type DevtoolsHookable = Hookable<DevtoolsHooks>

@@ -85,6 +85,7 @@
     "vitest": "^4.1.11"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "^2.15.0",
     "@devframes/agentic": "1.1.0",
     "@devframes/hub": "^1.1.0",
     "@devframes/hub-ui": "^1.1.0",
@@ -92,6 +93,7 @@
     "@devframes/plugin-terminals": "1.1.0",
     "@devframes/service-open": "1.1.0",
     "@medv/finder": "^3.1.0",
+    "@modelcontextprotocol/server": "^2.1.0",
     "@testing-library/dom": "^10.4.0",
     "@vitejs/devtools-kit": "^0.7.6",
     "devframe": "^1.1.0",
@@ -102,6 +104,7 @@
     "unplugin": "^3.3.0",
     "unplugin-utils": "^0.3.2",
     "webpack-virtual-modules": "^0.6.2",
-    "xstate": "^5.3.0"
+    "xstate": "^5.3.0",
+    "zod": "^4.0.0"
   }
 }

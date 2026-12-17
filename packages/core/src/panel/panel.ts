@@ -11,7 +11,11 @@ function init(): void {
     // The dock follows, so it always marks the visible view.
     if (await tabs.openTab(id)) postPanelMessage(window.parent, { type: 'open', tab: id })
   })
-  const tabs = createPanelTabs(app, builtinPanelModules, state.panel, state.setActiveTab)
+  const tabs = createPanelTabs(app, builtinPanelModules, state.panel, id => {
+    // A reload starts on the same view.
+    history.replaceState(null, '', `#${id}`)
+    state.setActiveTab(id)
+  })
   const cleanups = builtinPanelModules.flatMap(({ ui }) => ui?.setup?.(state.panel) ?? [])
   const abort = new AbortController()
 

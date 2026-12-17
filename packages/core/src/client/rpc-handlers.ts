@@ -8,7 +8,9 @@ import { scrollToComponent, showCoverageHighlights, showBatchCoverageHighlights,
 import { getHighlightActor } from '../features/highlighter/client/highlight-machine'
 import { registerRuntimeSnapshotHandler } from '../features/mcp/client/runtime-snapshot'
 import { syncHighlightsVisible } from './highlight-sync'
-import { openPanelDock } from './panel-docks'
+import { answerPageQuery, initPageTools } from '../features/agents/client/answer-page-query'
+import { setInspecting } from './inspecting'
+import { openPanelDock, selectedPanelTab } from './panel-docks'
 import { setRegistryRpcCallWhenTrusted, rpcCallFn } from './registry-sync'
 
 /**
@@ -30,8 +32,15 @@ export function autoInitRpc() {
 
       if (!rpcHandlersRegistered && ctx.rpc.client) {
         rpcHandlersRegistered = true
+        void initPageTools()
         try {
           registerRuntimeSnapshotHandler(ctx.rpc.client)
+
+          ctx.rpc.client.register({
+            name: 'component-highlighter:do-query-page',
+            type: 'action',
+            handler: answerPageQuery,
+          })
 
           ctx.rpc.client.register({
             name: 'component-highlighter:do-scroll-to-component',
@@ -175,18 +184,15 @@ export function autoInitRpc() {
         ctx.rpc.sharedState
           .get('component-highlighter:highlighter-tab-active')
           .then((state: any) => {
-            const actor = getHighlightActor()
-            const handleTabChange = (active: boolean) => {
-              const wasActive =
-                actor.getSnapshot().context.mode === 'panel'
-              if (active && !wasActive) {
-                actor.send({ type: 'PANEL_HIGHLIGHTER_ACTIVATE' })
-              } else if (!active && wasActive) {
-                actor.send({ type: 'PANEL_HIGHLIGHTER_DEACTIVATE' })
-              }
+            // The flag is server-global: another browser tab may have set it,
+            // or closed without clearing it.
+            const handleTabChange = async (): Promise<void> => {
+              const isDriven = !!state.value()?.value && (!!selectedPanelTab(ctx.docks)
+                || await getActiveSurface(ctx.rpc) === 'standalone')
+              setInspecting('panel', isDriven && !!state.value()?.value)
             }
-            handleTabChange(!!state.value()?.value)
-            state.on('updated', (val: any) => handleTabChange(!!val?.value))
+            void handleTabChange()
+            state.on('updated', handleTabChange)
           })
           .catch(() => {})
       }

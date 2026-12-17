@@ -5,6 +5,7 @@ import {
   ConsoleNotificationService,
   type NotificationService,
 } from '../features/notifications/service'
+import type { AgentDefinition } from '../features/agents/types'
 import type { StoryIndexService } from '../features/story-index/service'
 import type { DevtoolsHookable } from './hooks'
 import type { DevtoolsModule } from './module'
@@ -70,6 +71,12 @@ export interface CreateStorybookDevframeDeps {
    */
   storyIndexService: StoryIndexService
   hooks: DevtoolsHookable
+  /** Agents the chat may launch; empty when the feature is off. */
+  agents: readonly AgentDefinition[]
+  /** Where people may add agents from; `null` when the list is fixed. */
+  agentRegistry: string | null
+  /** Whether agents may read the running page. */
+  agentPageTools: boolean
   /** Built-in features followed by user modules, in registration order. */
   modules: readonly DevtoolsModule[]
 }

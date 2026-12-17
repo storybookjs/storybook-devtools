@@ -83,12 +83,12 @@ it('turns the app overlay off once the last view closes', async () => {
   await vi.waitFor(() => expect(inspecting.value).toBe(false))
 })
 
-it('forgets the last view once closed, so the group shows its menu', () => {
+it('forgets the last view once closed, so the group shows its menu', async () => {
   const { lastOpened, select, close } = setup('storybook-devtools:coverage')
   select('details')
   expect(lastOpened).toHaveProperty('storybook')
   close()
-  expect(lastOpened).toEqual({ nuxt: 'pages' })
+  await vi.waitFor(() => expect(lastOpened).toEqual({ nuxt: 'pages' }))
 })
 
 it.each([

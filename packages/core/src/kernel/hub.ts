@@ -39,6 +39,8 @@ export function registerStorybookHubSurfaces(
     modules: host.modules,
     inspectorDockId: options.devtoolsDockId,
     clientScript: options.dockClientScript,
+    agents: host.agents,
+    agentSettings: !!host.agentRegistry,
   })
   for (const module of host.modules) {
     module.setupHub?.({ ctx, host })

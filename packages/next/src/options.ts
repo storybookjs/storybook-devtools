@@ -1,4 +1,11 @@
 import { normalizeHubBase } from '@devframes/hub/constants'
+import {
+  resolveAgentRegistry,
+  resolveAgents,
+  type AgentDefinition,
+  type AgentSettingsOption,
+  type AgentsOption,
+} from '@storybook/experimental-devtools/internal'
 
 export const DEFAULT_BASE = '/__devframes/'
 const DEFAULT_STORYBOOK_URL = 'http://localhost:6006'
@@ -46,6 +53,25 @@ export interface NextComponentHighlighterOptions {
   /** Dock ID of the component inspector. @default 'component-highlighter' */
   devtoolsDockId?: string
   /**
+   * Coding agents to chat with from the panel. They run on this machine and
+   * can edit the project.
+   * @default false
+   */
+  agents?: AgentsOption
+  /**
+   * Lets each person choose their own agents in the panel: turn yours off, or
+   * add others from the ACP registry. Added agents run on their machine.
+   * @default `true` when `agents` is `true`, otherwise `false`
+   */
+  agentSettings?: AgentSettingsOption
+  /**
+   * Lets agents read the page you have open: rendered components, their HTML,
+   * styles and props, and console errors. What they read goes to the agent's
+   * model provider.
+   * @default false
+   */
+  agentPageTools?: boolean
+  /**
    * React Server Components mode. The App Router ships Server Components by
    * default, so only modules with a `"use client"` directive are
    * instrumented; server components are left untouched.
@@ -85,6 +111,9 @@ export interface ResolvedNextComponentHighlighterOptions {
   writeStoryFiles: boolean
   storiesDir: string | undefined
   devtoolsDockId: string
+  agents: AgentDefinition[]
+  agentRegistry: string | null
+  agentPageTools: boolean
   rsc: boolean
   entry: string | string[]
   mountEmbeddedDock: boolean
@@ -104,6 +133,9 @@ export function resolveNextOptions(
     writeStoryFiles: options.writeStoryFiles ?? true,
     storiesDir: options.storiesDir,
     devtoolsDockId: options.devtoolsDockId ?? DEFAULT_DEVTOOLS_DOCK_ID,
+    agents: resolveAgents(options.agents),
+    agentRegistry: resolveAgentRegistry(options.agents, options.agentSettings),
+    agentPageTools: options.agentPageTools ?? false,
     rsc: options.rsc ?? true,
     entry: options.entry ?? DEFAULT_NEXT_CLIENT_ENTRY,
     mountEmbeddedDock: options.mountEmbeddedDock ?? true,

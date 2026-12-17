@@ -71,10 +71,13 @@ published dependency. pnpm refreshes that copy after `pnpm build`; watch mode
 3. **Use shared test primitives**
    - Reuse:
      - `e2e/highlighter-helpers.ts`
-     - `e2e/dock-helpers.ts` (opens and switches entries of the Storybook dock group)
+     - `e2e/dock-helpers.ts` (opens, switches and closes entries of the Storybook dock group)
      - `e2e/common-highlighter-suite.ts`
      - `e2e/common-listeners-replay-suite.ts` (late-loading listeners recovery)
      - `e2e/common-mcp-suite.ts` (runtime MCP; `callMcp` is also the client for Storybook MCP checks)
+     - `e2e/common-agent-chat-suite.ts` (Agent Chats tab and chat box, driven by the scripted ACP
+       agent in `packages/core/tests/fixtures/scripted-agent.mjs`; extend that
+       script rather than calling a real model)
      - `e2e/common-ssr-suite.ts` (SSR hosts only — raw-payload markup,
        hydration-mismatch-free boot, registry pickup of the `HydrationInfo`
        SSR-data component; registered by the Next and Nuxt specs)
@@ -119,7 +122,7 @@ authorization works). The DevTools dock lives inside
 const dock = document.querySelector('devframes-dock-embedded');
 const shadow = dock?.shadowRoot;
 
-// The Storybook button shows a menu: Storybook UI, Component Inspector, Coverage, About.
+// The Storybook button shows a menu: Storybook UI, Component Inspector, Coverage, Agent Chats, Agent Settings, About.
 // The inspector works on the page and opens no panel. While an entry is active, the same button closes it.
 shadow?.querySelector('button[aria-label="Storybook"]');
 const buttons = shadow?.querySelectorAll('button'); // menu entries: match by text
@@ -176,6 +179,17 @@ ctx.rpc.requestTrustWithToken(token);
   emits one summary notification, including the failure count
 - Notifications: compact Storybook styling in light and dark mode, with
   working dismissal; Next/Rsbuild must mount the Messages plugin
+- Agents: "Ask an agent" in the component menu and the Agent Chats view exist only
+  with the `agents` option. The menu entry turns the inspector off and opens a chat
+  box beside the component, with a page screenshot (component outlined) and a
+  close-up, neither showing the devtools; the browser asks to share once per box.
+  An approval shows its full command or diff. "Open full chat" opens the thread in
+  Agent Chats, which otherwise lists the existing threads and starts none; closing
+  a chat stops the agent process. "Scripted agent" answers
+  `look at inspect_component {"name":"Button"}` with what the page returned
+- Agent Settings: turning an agent off or adding one from the registry changes the
+  agents the chat box offers, also after a reload; no project file changes. The E2E
+  suites use `packages/core/tests/fixtures/agent-registry.mjs`
 - About: documentation link is here, not in the dock menu
 - Hover outlines: blue without stories, pink with stories, dashed for siblings;
   the name aligns with the component and the badge stays within the viewport

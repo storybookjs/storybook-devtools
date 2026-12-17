@@ -1,7 +1,10 @@
 import type { ComponentInstance } from '../../../../kernel/framework'
 import { getHostClientContext } from '../../../../client/host-context'
+import { leaveInspector } from '../../../../client/inspecting'
 import { debug } from '../../../../client/logger'
 import { isCurrentlyRecording, startRecording, stopRecording } from '../../../story-generation/client/interaction-recorder'
+import { openAgentBox } from '../../../agents/client/agent-box'
+import { hasAgents } from '../../../agents/client/has-agents'
 import { createContextMenu } from '../context-menu/index'
 import type { HighlightEvent } from '../highlight-machine'
 import { pickStoryId } from '../../../../shared/story-matching'
@@ -31,9 +34,16 @@ export async function showContextMenu(
   // the generated story — not the snapshot captured when the menu opened.
   const liveInstance = () => overlayState.componentRegistry?.get(instance.id) ?? instance
 
-  const storyInfo = await checkStoryFile(meta.filePath)
+  const [storyInfo, canAskAgent] = await Promise.all([checkStoryFile(meta.filePath), hasAgents()])
 
   overlayState.contextMenuHandle = createContextMenu(instance, x, y, storyInfo, {
+    ...(canAskAgent ? {
+      askAgent() {
+        // The app stays usable during the chat, and the dock stops taking Escape.
+        leaveInspector()
+        void openAgentBox(liveInstance())
+      },
+    } : {}),
     openInEditor,
     isOpenInEditorAvailable,
     onSaveStory(storyName: string) {

@@ -1,5 +1,5 @@
 import type { test as testBase, expect as expectBase } from '@playwright/test'
-import { dockMenuEntry, openDockEntry, selectedDock, storybookDock, switchDockEntry } from './dock-helpers'
+import { closeDockEntry, dockMenuEntry, openDockEntry, selectedDock, storybookDock, switchDockEntry } from './dock-helpers'
 
 /**
  * Opens the real DevTools dock panel (the Storybook dock group and its iframe)
@@ -44,6 +44,52 @@ export function registerPanelRenderSuite(
       }
       await expect(page.locator('devframes-dock-embedded').getByText('Component Highlighter')).toHaveCount(0)
       expect(duplicateRpcWarnings).toEqual([])
+    })
+
+    test('the Storybook button shows its menu, also after a view was open', async ({ page }) => {
+      test.setTimeout(120_000)
+      await page.goto('/')
+      await page.request.get('/__devframes/__connection.json').catch(() => {})
+      const dock = page.locator('devframes-dock-embedded')
+      for (const reload of [false, true]) {
+        await openDockEntry(page, 'Coverage')
+        await expect.poll(() => selectedDock(page)).toBe('storybook-devtools:coverage')
+        await expect(dock.locator('iframe')).toBeVisible()
+        await closeDockEntry(page)
+        // Clicks right after the reload, before the page client has loaded.
+        if (reload) await page.reload()
+        await storybookDock(page).waitFor({ state: 'attached' })
+        await storybookDock(page).dispatchEvent('click')
+        // Outlasts the fade of the menu that was used before.
+        await page.waitForTimeout(500)
+        expect(await selectedDock(page)).toBeNull()
+        await expect(dockMenuEntry(page, 'Component Inspector')).toBeVisible()
+        // Closes the menu again.
+        await storybookDock(page).dispatchEvent('click')
+      }
+    })
+
+    test('the inspector keeps its menu after a tab closed with Component Details open', async ({ page }) => {
+      test.setTimeout(120_000)
+      await page.goto('/')
+      await page.request.get('/__devframes/__connection.json').catch(() => {})
+      await storybookDock(page).waitFor({ state: 'attached', timeout: 90_000 })
+      const flag = (leave: boolean) => page.evaluate(async leave => {
+        const w = window as any
+        const { rpc } = w.__VITE_DEVTOOLS_CLIENT_CONTEXT__ || w.__DEVFRAME_HUB_CLIENT_CONTEXT__
+        const state = await rpc.sharedState.get('component-highlighter:highlighter-tab-active')
+        if (leave) state.mutate((active: { value: boolean }) => { active.value = true })
+        return state.value().value
+      }, leave)
+      // What a tab leaves on the server when it closes without reporting.
+      await flag(true)
+      await page.reload()
+      await storybookDock(page).waitFor({ state: 'attached' })
+      await expect.poll(() => flag(false)).toBe(true)
+      await openDockEntry(page, 'Component Inspector')
+      await page.getByRole('heading', { name: 'All Tasks' }).hover()
+      await page.locator('#component-highlighter-container [data-highlight-id]').last().dispatchEvent('click')
+      await expect(page.locator('#save-story-btn')).toBeVisible()
     })
 
     test('panel renders and coverage lists a component from the page', async ({

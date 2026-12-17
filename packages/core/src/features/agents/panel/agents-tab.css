@@ -1,0 +1,65 @@
+@import '../view/chat.css';
+
+/* ── Agents tab ──────────────────── */
+
+.ag-hdr {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--sb-bordercolor-default);
+  flex-shrink: 0;
+}
+
+.ag-hdr-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--sb-font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ag-list[hidden],
+.hl-empty[hidden] { display: none; }
+
+.ag-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--sb-fgcolor-default);
+  text-align: left;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--sb-bordercolor-default);
+  cursor: pointer;
+}
+
+.ag-row:hover { background: var(--sb-bgcolor-hover); }
+
+.ag-row:focus-visible {
+  outline: 2px solid var(--sb-color-secondary);
+  outline-offset: -2px;
+}
+
+.ag-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--sb-font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-row-status { color: var(--sb-fgcolor-accent); }
+.ag-row-agent { color: var(--sb-fgcolor-muted); }

@@ -21,6 +21,9 @@ export const PANEL_DOCK_ID = 'storybook-devtools'
 /** The view of the panel's own dock; every other view has its own entry. */
 export const PANEL_HOME_TAB = 'storybook'
 
+/** Component Details: while open, clicks in the app select a component for it. */
+export const PANEL_DETAILS_TAB = 'highlighter'
+
 const CHANNEL = 'storybook-devtools:panel'
 
 /**

@@ -158,4 +158,27 @@ export const BASE_STYLES = /* css */ `
     color: var(--sb-fgcolor-positive);
   }
 
+  .ask-agent {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    height: 32px;
+    margin-bottom: 16px;
+    font: inherit;
+    font-weight: 700;
+    color: var(--sb-color-secondary);
+    background: color-mix(in srgb, var(--sb-color-secondary) 12%, transparent);
+    border: none;
+    border-radius: var(--sb-border-radius);
+    cursor: pointer;
+  }
+  .ask-agent:hover {
+    background: color-mix(in srgb, var(--sb-color-secondary) 20%, transparent);
+  }
+  .ask-agent:focus-visible {
+    outline: 2px solid var(--sb-color-secondary);
+    outline-offset: 2px;
+  }
 `

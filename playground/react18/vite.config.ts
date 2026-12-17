@@ -6,6 +6,7 @@ import { defineConfig } from 'vite'
 
 import { storybookDevtools } from '../../packages/core/src/builders/vite'
 import { react as reactFramework } from '../../packages/react/src'
+import { playgroundAgents, playgroundAgentSettings } from '../agents'
 
 const r = (filepath: string) =>
   fileURLToPath(new URL(filepath, import.meta.url))
@@ -30,6 +31,9 @@ export default defineConfig({
     storybookDevtools({
       framework: reactFramework(),
       storybookUrl: process.env.STORYBOOK_E2E_URL || 'http://localhost:6006',
+      agents: playgroundAgents,
+      agentSettings: playgroundAgentSettings,
+      agentPageTools: true,
       debugMode: true,
     }),
   ],

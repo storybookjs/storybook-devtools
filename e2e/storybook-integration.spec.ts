@@ -138,7 +138,7 @@ test('panel launch, real story writes and preview', async ({ page }, testInfo) =
     // Prove the complementary Storybook MCP server is reachable on each
     // configured framework, independently of the application runtime MCP.
     const mcp = await callMcp(page.request, `${storybookUrl}/mcp`, 'tools/list')
-    expect(mcp.tools.some((tool: any) => tool.name === 'get-storybook-story-instructions')).toBe(true)
+    expect(mcp.tools.some((tool: any) => tool.name === 'stories-preview')).toBe(true)
     const preview = await page.context().newPage()
     await preview.goto(`${storybookUrl}/iframe.html?id=${recorded!.id}&viewMode=story`)
     await expect(preview.getByRole('button', {

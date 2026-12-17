@@ -85,6 +85,7 @@ export async function mountRsbuildHub(options: MountHubOptions): Promise<void> {
   // A function returned from onBeforeStartDevServer is a post-setup
   // callback, not a disposer; shutdown belongs to onCloseDevServer.
   api.onCloseDevServer(async () => {
+    await deps.hooks.callHook('host:close')
     await hub.close()
   })
 }

@@ -1,6 +1,7 @@
 import type { ComponentInstance } from '../kernel/framework'
 import { getHostClientContext } from './host-context'
 import { getHighlightActor } from '../features/highlighter/client/highlight-machine'
+import { takePickedComponent } from '../features/agents/client/pick'
 import { rpcCallFn } from './registry-sync'
 import { highlightsVisibleState } from './rpc-handlers'
 
@@ -59,6 +60,7 @@ export function notifyClickThrough(enabled: boolean) {
 // ─── Machine action callback for highlight clicks ────────────────────
 
 export function handleHighlightClick(instance: ComponentInstance, e: MouseEvent) {
+  if (takePickedComponent(instance)) return
   const actor = getHighlightActor()
   actor.send({
     type: 'SELECT_COMPONENT',

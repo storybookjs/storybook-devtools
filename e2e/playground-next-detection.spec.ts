@@ -6,6 +6,7 @@ import { registerLivePropEditSuite } from './common-live-prop-edit-suite'
 import { registerListenersReplaySuite } from './common-listeners-replay-suite'
 import { registerSsrSuite } from './common-ssr-suite'
 import { registerPanelRenderSuite } from './common-panel-render-suite'
+import { registerAgentChatSuite } from './common-agent-chat-suite'
 
 type RegistrySnapshot = {
   size: number
@@ -169,5 +170,6 @@ registerSsrSuite(test as any, expect as any, {
   markerText: 'initially server-rendered at',
 })
 registerPanelRenderSuite(test as any, expect as any, { componentName: 'TaskCard' })
+registerAgentChatSuite(test, expect)
 
 registerMcpSuite()

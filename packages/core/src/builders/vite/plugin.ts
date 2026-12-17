@@ -45,7 +45,7 @@ import {
 export function storybookDevtools(options: StorybookDevtoolsOptions): Plugin[] {
   const { framework } = options
   const logDebug = createDebugLogger(options.debugMode ?? false)
-  const { devtoolsDockId, storybookUrl, force, writeStoryFiles, storiesDir, hookInjection } =
+  const { devtoolsDockId, storybookUrl, force, writeStoryFiles, storiesDir, hookInjection, agents, agentRegistry, agentPageTools } =
     resolveHostOptions(options)
   const runtimePaths = getComponentHighlighterRuntimePaths(framework)
 
@@ -117,6 +117,9 @@ export function storybookDevtools(options: StorybookDevtoolsOptions): Plugin[] {
         if (fs.existsSync(file)) srv.watcher.add(file)
       }
     },
+    async closeBundle() {
+      if (isServe) await deps.hooks.callHook('host:close')
+    },
     transformIndexHtml() {
       // The 'entry' strategy delivers the hook through a module import;
       // injecting it here too would run it twice.
@@ -165,6 +168,9 @@ export function storybookDevtools(options: StorybookDevtoolsOptions): Plugin[] {
     state,
     modules,
     hooks: createHostHooks(modules),
+    agents,
+    agentRegistry,
+    agentPageTools,
     get storybookFramework() {
       return (
         storybookFrameworkPromise ??
